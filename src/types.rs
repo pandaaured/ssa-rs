@@ -6,5 +6,5 @@ pub enum Type {
     I32,
     I64,
     Void,
-    Null
+    Null,
 }
