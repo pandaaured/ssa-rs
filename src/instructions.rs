@@ -1,17 +1,17 @@
 use crate::ssa::Operand;
-use crate::types::Type;
 use crate::ssa::ValueID;
+use crate::types::Type;
 
 pub struct WrapFlags {
     pub nuw: bool,
-    pub nsw: bool
+    pub nsw: bool,
 }
 
 pub struct Unreachable;
 
 pub enum Ret {
     Void,
-    Value(Operand)
+    Value(Operand),
 }
 
 macro_rules! oper {
@@ -22,8 +22,9 @@ macro_rules! oper {
             pub dest: ValueID,
             pub ty: Type,
         }
-        
+
         impl $struct_name {
+            #[allow(clippy::self_named_constructors)]
             pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type) -> $struct_name {
                 $struct_name { lhs, rhs, dest, ty }
             }
@@ -40,8 +41,9 @@ macro_rules! oper_wrap_flag {
             pub ty: Type,
             pub flags: WrapFlags,
         }
-        
+
         impl $struct_name {
+            #[allow(clippy::self_named_constructors)]
             pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, flags: WrapFlags) -> $struct_name {
                 $struct_name { lhs, rhs, dest, ty, flags }
             }
@@ -58,8 +60,9 @@ macro_rules! oper_exact {
             pub ty: Type,
             pub exact: bool,
         }
-        
+
         impl $struct_name {
+            #[allow(clippy::self_named_constructors)]
             pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, exact: bool) -> $struct_name {
                 $struct_name { lhs, rhs, dest, ty, exact }
             }
@@ -76,8 +79,9 @@ macro_rules! oper_disjoint {
             pub ty: Type,
             pub disjoint: bool,
         }
-        
+
         impl $struct_name {
+            #[allow(clippy::self_named_constructors)]
             pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, disjoint: bool) -> $struct_name {
                 $struct_name { lhs, rhs, dest, ty, disjoint }
             }
@@ -94,7 +98,7 @@ pub enum Cond {
     SGT,
     SGE,
     SLT,
-    SLE
+    SLE,
 }
 
 pub struct ICmp {
@@ -103,12 +107,27 @@ pub struct ICmp {
     pub dest: ValueID,
     pub ty: Type,
     pub cond: Cond,
-    pub samesign: bool
+    pub samesign: bool,
 }
 
 impl ICmp {
-    pub fn icmp(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, cond: Cond, samesign: bool) -> ICmp {
-       ICmp { lhs, rhs, dest, ty, cond, samesign }  
+    #[allow(clippy::self_named_constructors)]
+    pub fn icmp(
+        lhs: Operand,
+        rhs: Operand,
+        dest: ValueID,
+        ty: Type,
+        cond: Cond,
+        samesign: bool,
+    ) -> ICmp {
+        ICmp {
+            lhs,
+            rhs,
+            dest,
+            ty,
+            cond,
+            samesign,
+        }
     }
 }
 
@@ -131,6 +150,5 @@ pub enum Instruction {
     Lshr(Lshr),
     Ashr(Ashr),
     And(And),
-    ICmp(ICmp)
+    ICmp(ICmp),
 }
-

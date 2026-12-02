@@ -9,9 +9,15 @@ pub enum LexError {
     #[error("Unexpected byte 0x{byte:02x} at byte {offset}")]
     UnexpectedByte { byte: u8, offset: usize },
     #[error("Invalid identifier at byte {offset}: {message}")]
-    InvalidIdentifier { offset: usize, message: &'static str },
+    InvalidIdentifier {
+        offset: usize,
+        message: &'static str,
+    },
     #[error("Invalid number at byte {offset}: {message}")]
-    InvalidNumber { offset: usize, message: &'static str},
+    InvalidNumber {
+        offset: usize,
+        message: &'static str,
+    },
 }
 
 /// Our lexer for LLVM IR. The source string is stored in src and we create a
@@ -21,24 +27,24 @@ pub struct Lexer<'a> {
     src: &'a str,
     bytes: &'a [u8],
     pos: usize,
-    tokens: Vec<TokenKind>
+    tokens: Vec<TokenKind>,
 }
-
 
 /// Names for local and global variables (registers) or symbols.
 #[derive(Debug)]
 pub enum Identifier {
     Named(String),
-    Numbered(u64)
+    Numbered(u64),
 }
-
 
 impl<'a> Lexer<'a> {
     /// Constructor.
     pub fn new(src: &'a str) -> Self {
         Self {
-            src, bytes: src.as_bytes(),
-            pos: 0, tokens: Vec::new()
+            src,
+            bytes: src.as_bytes(),
+            pos: 0,
+            tokens: Vec::new(),
         }
     }
 
@@ -59,8 +65,7 @@ impl<'a> Lexer<'a> {
                 b'@' => self.lex_global_sigil(start)?,
                 b'%' => self.lex_local_sigil(start)?,
 
-                b'a'..=b'z' | b'A'..=b'Z' | b'_' =>
-                    self.lex_word(start)?,
+                b'a'..=b'z' | b'A'..=b'Z' | b'_' => self.lex_word(start)?,
 
                 b'0'..=b'9' | b'-' => self.lex_number(start)?,
 
@@ -69,9 +74,11 @@ impl<'a> Lexer<'a> {
                 b'{' => TokenKind::Lbrace,
                 b'}' => TokenKind::Rbrace,
 
-                _ => { return Err(LexError::UnexpectedByte {
-                    byte: c, offset: start
-                });
+                _ => {
+                    return Err(LexError::UnexpectedByte {
+                        byte: c,
+                        offset: start,
+                    });
                 }
             };
 
@@ -80,7 +87,6 @@ impl<'a> Lexer<'a> {
 
         Ok(self.tokens)
     }
-    
 
     /// Indicates whether the lexer position has reached the end of the byte
     /// stream. We continue to loop the lexer routine until this condition has
@@ -97,18 +103,21 @@ impl<'a> Lexer<'a> {
         b
     }
 
-    /// Peek at the next byte in the lexer and return a copy of it. 
+    /// Peek at the next byte in the lexer and return a copy of it.
     /// If there is no such byte, return a 0.
     fn peek(&self) -> u8 {
         self.bytes.get(self.pos).copied().unwrap_or(0)
     }
-    
+
     /// Consume the byte and advance if bytes match. Otnerwise, state is
     /// unmodified.
-    fn consume_if(&mut self, b: u8) -> bool {
+    fn _consume_if(&mut self, b: u8) -> bool {
         match self.peek() == b {
-            true => { self.pos += 1; true },
-            false => false
+            true => {
+                self.pos += 1;
+                true
+            }
+            false => false,
         }
     }
 
@@ -116,7 +125,9 @@ impl<'a> Lexer<'a> {
         while !self.at_end() {
             match self.peek() {
                 b'\n' | b'\r' => break,
-                _ => { self.advance(); }
+                _ => {
+                    self.advance();
+                }
             }
         }
     }
@@ -166,7 +177,8 @@ impl<'a> Lexer<'a> {
             "or" => Ok(TokenKind::Or),
 
             _ => Err(LexError::UnknownWord {
-                word: word.to_owned(), offset: start
+                word: word.to_owned(),
+                offset: start,
             }),
         }
     }
@@ -175,7 +187,8 @@ impl<'a> Lexer<'a> {
     fn lex_number(&mut self, start: usize) -> Result<TokenKind, LexError> {
         if self.bytes[start] == b'-' && !self.peek().is_ascii_digit() {
             return Err(LexError::InvalidNumber {
-                offset: start, message: "Expected a digit after '-'",
+                offset: start,
+                message: "Expected a digit after '-'",
             });
         }
 
@@ -185,17 +198,15 @@ impl<'a> Lexer<'a> {
 
         let next = self.peek();
 
-        if next.is_ascii_alphabetic()
-            || matches!(next, b'.' | b'_' | b'$')
-        {
+        if next.is_ascii_alphabetic() || matches!(next, b'.' | b'_' | b'$') {
             return Err(LexError::InvalidNumber {
-                offset: start, message: "Only decimal integer literals are supported." 
+                offset: start,
+                message: "Only decimal integer literals are supported.",
             });
         }
 
         let spelling = &self.src[start..self.pos];
         Ok(TokenKind::IntegerLiteral(spelling.to_owned()))
-
     }
 
     /// An identifier is the _name_ of a register, such as %1, %2, etc.
@@ -204,7 +215,8 @@ impl<'a> Lexer<'a> {
         let name_start = self.pos;
 
         if self.peek() == b'"' {
-            return Err(LexError::InvalidIdentifier { offset: start, 
+            return Err(LexError::InvalidIdentifier {
+                offset: start,
                 message: "Quoted identifiers are currently not supported.",
             });
         }
@@ -212,66 +224,67 @@ impl<'a> Lexer<'a> {
         while !self.at_end() {
             let char = self.peek();
 
-            if char.is_ascii_alphanumeric()
-                || matches!(char, b'-' | b'$' | b'.' | b'_')
-            { self.advance(); } else { break; }
+            if char.is_ascii_alphanumeric() || matches!(char, b'-' | b'$' | b'.' | b'_') {
+                self.advance();
+            } else {
+                break;
+            }
         }
 
         let name = &self.src[name_start..self.pos];
 
         if name.is_empty() {
-            return Err(LexError::InvalidIdentifier { offset: start, 
-                message: "Expected a name or number after the sigil."
+            return Err(LexError::InvalidIdentifier {
+                offset: start,
+                message: "Expected a name or number after the sigil.",
             });
         }
 
         if name.as_bytes()[0].is_ascii_digit() {
             if !name.bytes().all(|b| b.is_ascii_digit()) {
-                return Err(LexError::InvalidIdentifier { offset: start,
-                    message: "A numbered identifier must contain only digits."
+                return Err(LexError::InvalidIdentifier {
+                    offset: start,
+                    message: "A numbered identifier must contain only digits.",
                 });
             }
 
-            let number = name.parse::<u64>().map_err(|_| {
-                LexError::InvalidIdentifier { offset: start, 
-                    message: "Identifier number exceeds u64 range." 
-                }
-            })?;
+            let number = name
+                .parse::<u64>()
+                .map_err(|_| LexError::InvalidIdentifier {
+                    offset: start,
+                    message: "Identifier number exceeds u64 range.",
+                })?;
 
             Ok(Identifier::Numbered(number))
-
         } else {
             Ok(Identifier::Named(name.to_owned()))
         }
     }
-
 }
-
-
 
 /// List of all possible language tokens. This is a superset of the list of
 /// all possible instructions, as each instruction name is a keyword.
 pub enum TokenKind {
-// Instructions
-// (wrap flag)
+    // Instructions
+    // (wrap flag)
     Add,
     Sub,
     Mul,
     Div,
     Shl,
-// (exact)
+    // (exact)
     Udiv,
     Sdiv,
     Lshr,
     Ashr,
-// (default)
+    // (default)
     Urem,
     Srem,
     And,
-// (disjoint)
+    // (disjoint)
     Or,
 
-// (parentheses)
+    // (parentheses)
     Lsqr,
     Rsqr,
     Lbrace,
@@ -281,7 +294,7 @@ pub enum TokenKind {
     Less,
     Greater,
 
-// (symbols)
+    // (symbols)
     Equal,
     Comma,
     Star,
@@ -290,19 +303,18 @@ pub enum TokenKind {
     Dots,
     Bang,
 
-// (keywords)
+    // (keywords)
     Define,
     Declare,
     Ret,
     Void,
 
-// (identifiers)
+    // (identifiers)
     Global(Identifier),
     Local(Identifier),
 
-// (literals)
-    IntegerLiteral(String)
-
+    // (literals)
+    IntegerLiteral(String),
 }
 
 impl Debug for TokenKind {
@@ -340,19 +352,9 @@ impl Debug for TokenKind {
             Self::Define => f.write_str("Define"),
             Self::Ret => f.write_str("Ret"),
             Self::Void => f.write_str("Void"),
-            Self::IntegerLiteral(value) => f
-                .debug_tuple("IntegerLiteral")
-                .field(value)
-                .finish(),
-            Self::Global(identifier) => f
-                .debug_tuple("Global")
-                .field(identifier)
-                .finish(),
-            Self::Local(identifier) => f
-                .debug_tuple("Local")
-                .field(identifier)
-                .finish(),
+            Self::IntegerLiteral(value) => f.debug_tuple("IntegerLiteral").field(value).finish(),
+            Self::Global(identifier) => f.debug_tuple("Global").field(identifier).finish(),
+            Self::Local(identifier) => f.debug_tuple("Local").field(identifier).finish(),
         }
     }
 }
-
