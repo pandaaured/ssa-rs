@@ -24,7 +24,7 @@
 //! |         Function          |
 //! |         Function          |
 //! -----------------------------
-//! 
+//!
 //! We would represent the above function like so:
 //!
 //! Function {
@@ -35,13 +35,13 @@
 //!     id: 1, // basic block ID
 //!     phis: [],
 //!     instructions: [
-//!       TODO: Finish this 
+//!       TODO: Finish this
 //!
 //!     ]
 //!   }
 //!   ]
 //!
-//! 
+//!
 //! }
 //!
 
@@ -50,7 +50,7 @@ use std::collections::HashMap;
 use crate::instructions::Instruction;
 use crate::types::Type;
 
-/// A unique identifier for each value in an SSA program. 
+/// A unique identifier for each value in an SSA program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ValueID(pub u32);
 
@@ -92,9 +92,8 @@ pub struct Function {
     /// The list of basic blocks that are used to build the function.
     pub blocks: Vec<BasicBlock>,
     /// An association between every value or variable defined in the scope of the function and a type.
-    pub value_types: HashMap<ValueID, Type>
+    pub value_types: HashMap<ValueID, Type>,
 }
-
 
 /// Operands for instructions. For reference, the definition of an operand per
 /// `en.wikipedia.org/wiki/Operand` is "the object of a mathematical operation".
@@ -106,13 +105,10 @@ pub struct Function {
 /// comes at the cost of requiring a lookup.
 pub enum Operand {
     Value(ValueID),
-    Constant {
-        ty: Type,
-        value: i64
-    },
+    Constant { ty: Type, value: i64 },
 }
 
-/// The minimal unit of structure in the SSA representation of a program. 
+/// The minimal unit of structure in the SSA representation of a program.
 /// In our model of SSA, we provide each block with an ID for lookup, a collection of
 /// phi nodes to indicate possible control flow, a collection of instructions to
 /// perform, and a terminator block determining to where control flows after
@@ -124,7 +120,6 @@ pub struct BasicBlock {
     pub instructions: Vec<Instruction>,
     pub terminator: Terminator,
 }
-
 
 /// The terminator of a basic block functions to determine how control is passed
 /// from the basic block to other parts of the program. This can be done in several
@@ -140,14 +135,13 @@ pub enum Terminator {
     Return(Option<Operand>),
     /// A branch statement. Unconditionally jumps to another basic block.
     Branch(BlockID),
-    /// A conditional branch statement. 
+    /// A conditional branch statement.
     ConditionalBranch {
         /// The condition which will determine where control is transferred to.
         condition: Operand,
         /// The block jumped to if the condition is satisfied.
         then_block: BlockID,
         /// The block jumped to if the condition is not satisfied.
-        else_block: BlockID
-    }
+        else_block: BlockID,
+    },
 }
-
