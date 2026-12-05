@@ -8,4 +8,9 @@ potential future projects.
 # USAGE
 This project requires an installation of Rust.
 
-TODO: Add the command line interface for the project and specify the program semantics.
+*Currently*, this project only acts as a lexer for small amounts of LLVM IR, but the infrastructure 
+is in place for it to do much more than just lex LLVM IR. To run the project, simply input
+`cargo run -- <file_path>`. The expected output should be a sequence of tokens if the input
+was a legitimate LLVM IR file. (For future reference: only need to implement recursive parsing
+functions for sub-components of modules and functions and will be able to have fully extracted an
+SSA representation of an LLVM IR program).
