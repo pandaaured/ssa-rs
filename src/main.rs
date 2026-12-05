@@ -50,10 +50,14 @@ fn run() -> Result<(), InputError> {
     })?;
 
     let lexer = Lexer::new(&file);
-    let _tokenstream = lexer.lex().map_err(|source| InputError::Lex {
+    let tokenstream = lexer.lex().map_err(|source| InputError::Lex {
         path: path.clone(),
         source,
     })?;
+
+    for token in tokenstream {
+        println!("{token:?}");
+    }
 
     Ok(())
 }

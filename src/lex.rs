@@ -27,11 +27,11 @@ pub struct Lexer<'a> {
     src: &'a str,
     bytes: &'a [u8],
     pos: usize,
-    tokens: Vec<TokenKind>,
+    pub tokens: Vec<TokenKind>,
 }
 
 /// Names for local and global variables (registers) or symbols.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum Identifier {
     Named(String),
     Numbered(u64),
@@ -264,6 +264,7 @@ impl<'a> Lexer<'a> {
 
 /// List of all possible language tokens. This is a superset of the list of
 /// all possible instructions, as each instruction name is a keyword.
+#[derive(PartialEq)]
 pub enum TokenKind {
     // Instructions
     // (wrap flag)
