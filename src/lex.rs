@@ -31,7 +31,7 @@ pub struct Lexer<'a> {
 }
 
 /// Names for local and global variables (registers) or symbols.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum Identifier {
     Named(String),
     Numbered(u64),
@@ -73,6 +73,9 @@ impl<'a> Lexer<'a> {
                 b')' => TokenKind::Rparen,
                 b'{' => TokenKind::Lbrace,
                 b'}' => TokenKind::Rbrace,
+                b'=' => TokenKind::Equal,
+                b',' => TokenKind::Comma,
+                b':' => TokenKind::Colon,
 
                 _ => {
                     return Err(LexError::UnexpectedByte {
@@ -156,6 +159,10 @@ impl<'a> Lexer<'a> {
 
         let word = &self.src[start..self.pos];
 
+        if self.peek() == b':' {
+            return Ok(TokenKind::LabelName(word.to_owned()));
+        }
+
         match word {
             "define" => Ok(TokenKind::Define),
             "declare" => Ok(TokenKind::Declare),
@@ -175,6 +182,20 @@ impl<'a> Lexer<'a> {
 
             "and" => Ok(TokenKind::And),
             "or" => Ok(TokenKind::Or),
+
+            "i1" => Ok(TokenKind::I1),
+            "i8" => Ok(TokenKind::I8),
+            "i16" => Ok(TokenKind::I16),
+            "i32" => Ok(TokenKind::I32),
+            "i64" => Ok(TokenKind::I64),
+
+            "nuw" => Ok(TokenKind::Nuw),
+            "nsw" => Ok(TokenKind::Nsw),
+            "exact" => Ok(TokenKind::Exact),
+            "disjoint" => Ok(TokenKind::Disjoint),
+
+            "br" => Ok(TokenKind::Br),
+            "label" => Ok(TokenKind::Label),
 
             _ => Err(LexError::UnknownWord {
                 word: word.to_owned(),
@@ -262,30 +283,26 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// List of all possible language tokens. This is a superset of the list of
-/// all possible instructions, as each instruction name is a keyword.
+/// List of all possible language tokens.
 #[derive(PartialEq)]
 pub enum TokenKind {
-    // Instructions
-    // (wrap flag)
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Shl,
-    // (exact)
-    Udiv,
-    Sdiv,
-    Lshr,
-    Ashr,
-    // (default)
-    Urem,
-    Srem,
-    And,
-    // (disjoint)
-    Or,
+    // --- Binary arithmetic operations (TOKEN + INSTRUCTION) ---
+    Add,  // flags: nuw, nsw
+    Sub,  // flags: nuw, nsw
+    Mul,  // flags: nuw, nsw
+    Udiv, // flag: exact
+    Sdiv, // flag: exact
+    Urem, // unflagged
+    Srem, // unflagged
 
-    // (parentheses)
+    // --- Binary bitwise logic & shift opcodes (TOKEN + INSTRUCTION) ---
+    Shl,  // flags: nuw, nsw
+    Lshr, // flag: exact
+    Ashr, // flag: exact
+    And,  // unflagged
+    Or,   // flag: disjoint
+
+    // --- Delimiters (TOKEN) ---
     Lsqr,
     Rsqr,
     Lbrace,
@@ -295,7 +312,7 @@ pub enum TokenKind {
     Less,
     Greater,
 
-    // (symbols)
+    // --- Punctuation (TOKEN) ---
     Equal,
     Comma,
     Star,
@@ -304,18 +321,34 @@ pub enum TokenKind {
     Dots,
     Bang,
 
-    // (keywords)
+    // --- Instruction Modifiers (TOKEN) ---
+    Nuw,
+    Nsw,
+    Exact,
+    Disjoint,
+
+    // --- Keywords for modules and linkage (TOKEN) ---
     Define,
     Declare,
-    Ret,
-    Void,
 
-    // (identifiers)
+    // --- Terminators and CFG Keywords  (TOKEN + TERMINATOR?) ---
+    Ret,
+    Br,    // Token + Terminator
+    Label, // Token
+
+    // --- (TOKEN and TYPE) Keywords for types  ---
+    Void,
+    I1,
+    I8,
+    I16,
+    I32,
+    I64,
+
+    // --- (TOKEN) Identifiers and Literals ---
     Global(Identifier),
     Local(Identifier),
-
-    // (literals)
     IntegerLiteral(String),
+    LabelName(String),
 }
 
 impl Debug for TokenKind {
@@ -324,7 +357,6 @@ impl Debug for TokenKind {
             Self::Add => f.write_str("Add"),
             Self::Sub => f.write_str("Sub"),
             Self::Mul => f.write_str("Mul"),
-            Self::Div => f.write_str("Div"),
             Self::Udiv => f.write_str("Udiv"),
             Self::Sdiv => f.write_str("Sdiv"),
             Self::Urem => f.write_str("Urem"),
@@ -353,9 +385,21 @@ impl Debug for TokenKind {
             Self::Define => f.write_str("Define"),
             Self::Ret => f.write_str("Ret"),
             Self::Void => f.write_str("Void"),
+            Self::I1 => f.write_str("I1"),
+            Self::I8 => f.write_str("I8"),
+            Self::I16 => f.write_str("I16"),
+            Self::I32 => f.write_str("I32"),
+            Self::I64 => f.write_str("I64"),
+            Self::Nuw => f.write_str("Nuw"),
+            Self::Nsw => f.write_str("Nsw"),
+            Self::Exact => f.write_str("Exact"),
+            Self::Br => f.write_str("Br"),
+            Self::Label => f.write_str("Label"),
+            Self::Disjoint => f.write_str("Disjoint"),
             Self::IntegerLiteral(value) => f.debug_tuple("IntegerLiteral").field(value).finish(),
             Self::Global(identifier) => f.debug_tuple("Global").field(identifier).finish(),
             Self::Local(identifier) => f.debug_tuple("Local").field(identifier).finish(),
+            Self::LabelName(identifier) => f.debug_tuple("LabelName").field(identifier).finish(),
         }
     }
 }
