@@ -18,6 +18,7 @@
 //! At the top level, we have the Module which is analogous to the "Translation Unit".
 //! This contains all of the functions defined in our program.
 //!
+//! ```text
 //!         Module --v
 //! -----------------------------
 //! |         Function          |
@@ -40,14 +41,15 @@
 //!     ]
 //!   }
 //!   ]
+//! ```
 //!
 //!
-//! }
 //!
 
 use std::collections::HashMap;
 
 use crate::instructions::Instruction;
+use crate::lex::Identifier;
 use crate::types::Type;
 
 /// A unique identifier for each value in an SSA program.
@@ -62,9 +64,21 @@ pub struct BlockID(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FunctionID(pub u32);
 
+/// A forward or external declaration equivalent in LLVM IR.
+#[derive(Debug, PartialEq)]
+pub struct FunctionDecl {
+    pub id: FunctionID,
+    pub name: Identifier,
+    pub params: Vec<Type>,
+    pub return_type: Type,
+}
+
+///
 /// The coarsest granularity for program representation currently supported by
 /// the AST. A module simply contains the functions that a program needs to run.
+#[derive(Debug, PartialEq)]
 pub struct Module {
+    pub declarations: Vec<FunctionDecl>,
     pub functions: Vec<Function>,
 }
 
@@ -78,12 +92,16 @@ pub struct Module {
 ///   %add = add i32 %x, %y
 ///   ret i32 %add
 /// }
+/// ```
 ///
 /// The return type is i32 in LLVM IR, so we communicate this by using Type::I32
 /// as the return_type field's value.
+#[derive(Debug, PartialEq)]
 pub struct Function {
     /// The unique identifier corresponding to the function defined in the given module.
     pub id: FunctionID,
+    /// The name corresponding to the label from LLVM IR.
+    pub name: Identifier,
     pub params: Vec<ValueID>,
     /// The return type of the function. Type::Void if nothing is returned.
     pub return_type: Type,
@@ -93,6 +111,8 @@ pub struct Function {
     pub blocks: Vec<BasicBlock>,
     /// An association between every value or variable defined in the scope of the function and a type.
     pub value_types: HashMap<ValueID, Type>,
+    /// An association between every value and its name.
+    pub value_names: HashMap<ValueID, Identifier>,
 }
 
 /// Operands for instructions. For reference, the definition of an operand per
@@ -103,6 +123,7 @@ pub struct Function {
 ///                                             Operand
 /// We do not store the type information of operands locally to save space. This
 /// comes at the cost of requiring a lookup.
+#[derive(Debug, PartialEq)]
 pub enum Operand {
     Value(ValueID),
     Constant { ty: Type, value: i64 },
@@ -113,6 +134,7 @@ pub enum Operand {
 /// phi nodes to indicate possible control flow, a collection of instructions to
 /// perform, and a terminator block determining to where control flows after
 /// traversing the block.
+#[derive(Debug, PartialEq)]
 pub struct BasicBlock {
     pub id: BlockID,
     pub name: Option<String>,
@@ -128,7 +150,7 @@ pub struct BasicBlock {
 /// a jump instruction; (3) it can conditionally branch and choose between two basic
 /// blocks based on some condition. Note that we can use terminators for both
 /// `BasicBlock`s and `CFGBasicBlocks` which lack `phis`.
-///  
+#[derive(Debug, PartialEq)]
 pub enum Terminator {
     /// A return statement. Note that these exit the current _function_ in addition
     /// to transferring control out of the current basic block.
