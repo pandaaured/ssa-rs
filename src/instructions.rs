@@ -2,21 +2,17 @@ use crate::ssa::Operand;
 use crate::ssa::ValueID;
 use crate::types::Type;
 
+#[derive(Debug, PartialEq)]
 pub struct WrapFlags {
     pub nuw: bool,
     pub nsw: bool,
 }
 
-pub struct Unreachable;
-
-pub enum Ret {
-    Void,
-    Value(Operand),
-}
-
 macro_rules! oper {
     ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $( pub struct $struct_name {
+        $(
+            #[derive(Debug, PartialEq)]
+            pub struct $struct_name {
             pub lhs: Operand,
             pub rhs: Operand,
             pub dest: ValueID,
@@ -34,7 +30,9 @@ macro_rules! oper {
 
 macro_rules! oper_wrap_flag {
     ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $( pub struct $struct_name {
+        $(
+            #[derive(Debug, PartialEq)]
+            pub struct $struct_name {
             pub lhs: Operand,
             pub rhs: Operand,
             pub dest: ValueID,
@@ -53,7 +51,9 @@ macro_rules! oper_wrap_flag {
 
 macro_rules! oper_exact {
     ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $( pub struct $struct_name {
+        $(
+            #[derive(Debug, PartialEq)]
+            pub struct $struct_name {
             pub lhs: Operand,
             pub rhs: Operand,
             pub dest: ValueID,
@@ -72,7 +72,9 @@ macro_rules! oper_exact {
 
 macro_rules! oper_disjoint {
     ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $( pub struct $struct_name {
+        $(
+            #[derive(Debug, PartialEq)]
+            pub struct $struct_name {
             pub lhs: Operand,
             pub rhs: Operand,
             pub dest: ValueID,
@@ -89,6 +91,7 @@ macro_rules! oper_disjoint {
     };
 }
 
+/* NOT CURRENTLY BEING USED
 pub enum Cond {
     Eq,
     Ne,
@@ -100,7 +103,9 @@ pub enum Cond {
     SLT,
     SLE,
 }
+*/
 
+/* NOT CURRENTLY BEING USED
 pub struct ICmp {
     pub lhs: Operand,
     pub rhs: Operand,
@@ -109,7 +114,9 @@ pub struct ICmp {
     pub cond: Cond,
     pub samesign: bool,
 }
+*/
 
+/* NOT CURRENTLY BEING USED
 impl ICmp {
     #[allow(clippy::self_named_constructors)]
     pub fn icmp(
@@ -130,15 +137,15 @@ impl ICmp {
         }
     }
 }
+*/
 
 oper!(Urem => urem, Srem => srem, And => and);
-oper_wrap_flag!(Add => add, Sub => sub, Mul => mul, Div => div, Shl => shl);
+oper_wrap_flag!(Add => add, Sub => sub, Mul => mul,  Shl => shl);
 oper_exact!(Udiv => udiv, Sdiv => sdiv, Lshr => lshr, Ashr => ashr);
 oper_disjoint!(Or => or);
 
+#[derive(Debug, PartialEq)]
 pub enum Instruction {
-    Ret(Ret),
-    Unreachable(Unreachable),
     Add(Add),
     Sub(Sub),
     Mul(Mul),
@@ -150,5 +157,5 @@ pub enum Instruction {
     Lshr(Lshr),
     Ashr(Ashr),
     And(And),
-    ICmp(ICmp),
+    Or(Or),
 }
