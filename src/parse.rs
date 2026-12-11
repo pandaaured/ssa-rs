@@ -92,7 +92,9 @@ impl<'a> Parser<'a> {
             functions.push(function);
         }
 
-        Ok(Module { functions })
+        todo!();
+
+        // Ok(Module { functions })
     }
 
     /// Parses functions. The current grammar of a function is as shown in the module-level comments:
