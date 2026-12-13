@@ -14,3 +14,19 @@ is in place for it to do much more than just lex LLVM IR. To run the project, si
 was a legitimate LLVM IR file. (For future reference: only need to implement recursive parsing
 functions for sub-components of modules and functions and will be able to have fully extracted an
 SSA representation of an LLVM IR program).
+
+TODO: Make a command line interface that is more consistent and functional!
+
+# DEVELOPER REFERENCE
+This project is continually changing and expanding the scope of programs that it is capable of
+running. As such, there should be a more definite workflow for adding functionality to the
+program.
+
+## Adding Instructions
+TODO.
+
+## Adding Keywords
+TODO.
+
+## Adding Types
+TODO.
