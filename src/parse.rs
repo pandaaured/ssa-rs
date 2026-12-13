@@ -1,32 +1,104 @@
 //! Parse LLVM IR into ssa-rs' custom intermediate representation data structures.
-//! 
+//!
 //! The parser is a hand-written recursive descent parser. We start by parsing the
 //! highest-level structures and then recursively traverse the implied syntax tree.
 //! The grammar is sadly not LL(1).
 //!
 //! Grammars for production rules are provided in EBNF. We use the following notation:
-//! := is a definition
-//! | is an or, meaning we choose between the options.
-//! foo bar is a concatenation of foo and bar
-//! a* is the kleene star, meaning we repeat a 0 or more times.
-//! a? is an optional value, meaning it can either show up or not.
+//! ```text
+//! :=         denoting DEFINITION
+//! |          denoting ALTERNATION
+//! a b        denoting CONCATENATION
+//! (...)      denoting GROUPING
+//! a*         denoting KLEENE STAR
+//! a?         denoting OPTIONALITY
+//! snake_case denoting NONTERMINAL SYMBOLS
+//! PascalCase denoting TERMINAL SYMBOLS
+//! ```
 //!
-//! --- GOALS ---
+//! Note that this document will strive to include examples of terms that are representative
+//! of production rules whenever possible (though, this is a work in progress.)
+//!
+//! Each function documents its relevant production rules, but we include all such rules at the
+//! top of the document to serve as a useful reference for all rules in one location.
+//!
+//! ====--- BEGIN LLVM IR GRAMMAR ---====
+//!
+//! module := (declaration | function)*
+//!
+//! declaration := "declare" type global_identifier "(" decl_params? ")"
+//! decl_params := int_type local_identifier? ("," int_type local_identifier?)*
+//!
+//! function := "define" type global_identifier "(" parameters? ")" "{" entry_block labeled_block* "}"
+//!
+//! parameters := parameter ("," parameter)*
+//! parameter  := int_type local_identifier
+//!
+//! type := "void" | int_type
+//!
+//! int_type := "i1" | "i8" | "i16" | "i32" | "i64"
+//!
+//! global_identifier := Global(Identifier)
+//!
+//! local_identifier := Local(Identifier)
+//!
+//! block_label := LabelName | IntegerLiteral
+//!
+//! entry_block   := (block_label ":")? instruction* terminator
+//! labeled_block := block_label ":" instruction* terminator
+//!
+//! wrap_flags := ("nuw" "nsw"? | "nsw" "nuw"?)?
+//!
+//! binary_rhs := int_type operand "," operand
+//!
+//! instruction := local_identifier "=" binary_instruction
+//! binary_instruction :=
+//!     wrapping_opcode wrap_flags int_type operand "," operand
+//!   | exact_opcode "exact"? int_type operand "," operand
+//!   | plain_opcode int_type operand "," operand
+//!   | "or" "disjoint"? int_type operand "," operand
+//!
+//! wrapping_opcode := "add" | "sub" | "mul" | "shl"
+//! exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
+//! plain_opcode    := "urem" | "srem" | "and"
+//!
+//! terminator := "ret" "void"
+//!             | "ret" int_type operand
+//!             | "br" "label" local_identifier
+//!             | "br" "i1" operand "," "label" local_identifier
+//!                                 "," "label" local_identifier
+//!
+//! operand := local_identifier | integer_literal
+//!
+//! ====--- END LLVM IR GRAMMAR ---====
+//!
 //! TODO: Convert from our intermediate representation to LLVM IR (serialize it). This
 //! also has the benefit of being a more readable format.
 
 use std::collections::{HashMap, HashSet};
 
-use crate::instructions::{ Add, And, Ashr, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem, WrapFlags};
+use crate::instructions::{
+    Add, And, Ashr, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem, WrapFlags,
+};
 use crate::lex::{Identifier, TokenKind};
-use crate::ssa::{ BasicBlock, BlockID, Function, FunctionDecl, FunctionID, Module, Operand, Terminator, ValueID};
+use crate::ssa::{
+    BasicBlock, BlockID, Function, FunctionDecl, FunctionID, Module, Operand, Terminator, ValueID,
+};
 use crate::types::Type;
 
+/// The parser can fail in one of two ways: either there is an unexpected token in the parsing
+/// stream, or the semantics of our IR conflict with a token that was found in the parsing
+/// stream. The latter mode is somewhat less apparent, so we provide an example:
+///
+/// If while parsing an `.ll` file, we encounter two global symbols of the same name within the
+/// same module, e.g. `@main`, this constitutes a semantic error, since LLVM IR explicitly forbids
+/// this from happening.
 #[derive(Debug, PartialEq, thiserror::Error)]
 pub enum ParseError {
     #[error("at token {position}: expected {expected}, found {found}")]
     UnexpectedToken {
-        /// Where the error was located.
+        /// The position of the errant token within the sequence of tokens being parsed,
+        /// zero-indexed.
         position: usize,
         /// The expected token(s).
         expected: &'static str,
@@ -43,21 +115,30 @@ pub enum ParseError {
     },
 }
 
-/// Every function in LLVM IR has the ability to define local registers and
-/// basic blocks within it. Therefore, we must associate with each function
-/// metadata that tracks these registers and blocks.
+/// The context of a function consists of its symbol table and an ID allocator which maps each
+/// block to a unique BlockID and each register into a ValueID.
 struct FunctionContext {
+    /// The next ValueID index to be assigned to a subsequently parsed object which takes a ValueID.
+    /// We initialize this counter at 0, assign IDs based on the state of the context, and then
+    /// increment the context.
     next_value: u32,
+    /// The next BlockID index to be assigned to a subsequently parsed block. We initialize this
+    /// counter at 0, assign IDs based on the state of the context, and then increment the context.
     next_block: u32,
+    /// A map between a local %name register to a ValueID.
     values: HashMap<Identifier, ValueID>,
+    /// A map between a block's label name to a BlockID.
     blocks: HashMap<Identifier, BlockID>,
+    /// The list of blocks that have already been parsed.
     defined_blocks: HashSet<BlockID>,
+
     block_ref_pos: HashMap<BlockID, usize>,
+    /// The associated type with each ValueID.
     value_types: HashMap<ValueID, Type>,
+    /// The corresponding Identifier for every ValueID.
     value_names: HashMap<ValueID, Identifier>,
     return_type: Type,
 }
-
 
 impl FunctionContext {
     fn new(return_type: Type) -> Self {
@@ -74,6 +155,8 @@ impl FunctionContext {
         }
     }
 
+    /// If the identifier has an existing value associated with it, reject on semantic
+    /// grounds (wrror propagates up to calling parse function.) Otherwise, assign it a new ValueID.
     fn define_value(&mut self, ident: Identifier, ty: Type) -> Result<ValueID, String> {
         if self.values.contains_key(&ident) {
             return Err(format!("duplicate local value {ident:?}"));
@@ -86,6 +169,8 @@ impl FunctionContext {
         Ok(id)
     }
 
+    /// Allocate a block with no label. This is ideally used for an entry block that has no
+    /// label associated with it.
     fn alloc_anon_block(&mut self) -> BlockID {
         let id = BlockID(self.next_block);
         self.next_block += 1;
@@ -93,6 +178,8 @@ impl FunctionContext {
         id
     }
 
+    /// If the identifier has an existing block associated with it, return that BlockID. Otherwise,
+    /// allocate and store a new one in blocks.
     fn get_or_reserve_block(&mut self, ident: Identifier, pos: Option<usize>) -> BlockID {
         let id = if let Some(&id) = self.blocks.get(&ident) {
             id
@@ -108,6 +195,8 @@ impl FunctionContext {
         id
     }
 
+    /// Define a block internally with a given label. If the identifier you are requesting
+    /// a block for has already been assigned, error.
     fn define_block(&mut self, ident: Identifier) -> Result<BlockID, ()> {
         let id = self.get_or_reserve_block(ident, None);
         if !self.defined_blocks.insert(id) {
@@ -126,6 +215,8 @@ pub struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
+    /// Initialize a parser from a token stream by setting the position of the parser to the
+    /// very first token.
     pub fn new(tokens: &'a [TokenKind]) -> Self {
         Self { tokens, pos: 0 }
     }
@@ -234,7 +325,7 @@ impl<'a> Parser<'a> {
         self.expect("'declare'", |x| matches!(x, TokenKind::Declare))?;
 
         let return_type = self.parse_type()?;
-        let name = self.expect_global()?;
+        let name = self.parse_global()?;
 
         self.expect("'('", |x| matches!(x, TokenKind::Lparen))?;
         let mut params = Vec::new();
@@ -270,7 +361,7 @@ impl<'a> Parser<'a> {
         self.expect("'define'", |x| matches!(x, TokenKind::Define))?;
 
         let return_type = self.parse_type()?;
-        let name = self.expect_global()?;
+        let name = self.parse_global()?;
         let mut ctx = FunctionContext::new(return_type);
 
         // Parameter list
@@ -311,7 +402,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Parse function parameters. You can have 0 or more parameters, as shown below.
-    /// ```text
+    /// ```llvm
     /// @foo() {}
     ///
     /// @bar(i32 %arg) {}
@@ -332,7 +423,7 @@ impl<'a> Parser<'a> {
         loop {
             let ty = self.parse_int_type()?;
             let ident_pos = self.pos;
-            let ident = self.expect_local()?;
+            let ident = self.parse_local()?;
             let id = ctx
                 .define_value(ident, ty)
                 .map_err(|msg| self.semantic_error(ident_pos, msg))?;
@@ -385,12 +476,13 @@ impl<'a> Parser<'a> {
         Ok(ty)
     }
 
-    /// Consume global `@`-sigil. Like in `define @main`.
+    /// Parse global identifier.
+    /// Consumes global `@`-sigil. Like in `define @main`.
     ///
     /// ```text
     /// global_identifier := Global(Identifier)
     /// ```
-    fn expect_global(&mut self) -> Result<Identifier, ParseError> {
+    fn parse_global(&mut self) -> Result<Identifier, ParseError> {
         match self.peek() {
             Some(TokenKind::Global(ident)) => {
                 let ident = ident.clone();
@@ -401,12 +493,14 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Consume local `%`-sigil. Like in `define @main(i1 %arg)`
+    /// Parse local identifier.
+    /// Consumes local `%`-sigil. Like in `define @main(i1 %arg)`
+    ///
     ///
     /// ```text
     /// local_identifier := Local(Identifier)
     /// ```
-    fn expect_local(&mut self) -> Result<Identifier, ParseError> {
+    fn parse_local(&mut self) -> Result<Identifier, ParseError> {
         match self.peek() {
             Some(TokenKind::Local(ident)) => {
                 let ident = ident.clone();
@@ -422,7 +516,7 @@ impl<'a> Parser<'a> {
     /// ```text
     /// block_label := LabelName | IntegerLiteral
     /// ```
-    fn expect_block_label(&mut self) -> Result<(Identifier, String), ParseError> {
+    fn parse_block_label(&mut self) -> Result<(Identifier, String), ParseError> {
         let label_pos = self.pos;
         match self.peek() {
             Some(TokenKind::LabelName(name)) => {
@@ -445,7 +539,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Parse one basic block (`is_entry` allows the label to be omitted).
+    /// Parse one basic block. `is_entry` allows the label to be omitted.
     ///
     /// ```text
     /// entry_block   := (block_label ":")? instruction* terminator
@@ -466,7 +560,7 @@ impl<'a> Parser<'a> {
 
         let (id, name) = if has_label {
             let label_pos = self.pos;
-            let (ident, raw) = self.expect_block_label()?;
+            let (ident, raw) = self.parse_block_label()?;
             self.expect("':'", |t| matches!(t, TokenKind::Colon))?;
             let id = ctx.define_block(ident).map_err(|_| {
                 self.semantic_error(label_pos, format!("duplicate basic block label {raw:?}"))
@@ -528,7 +622,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Consume an optional modifier token. Currently, only `exact` or `disjoint`.
-    fn consume_flag(&mut self, matches: impl FnOnce(&TokenKind) -> bool) -> bool {
+    fn consume_if(&mut self, matches: impl FnOnce(&TokenKind) -> bool) -> bool {
         if matches!(self.peek(), Some(tok) if matches(tok)) {
             self.pos += 1;
             true
@@ -575,7 +669,7 @@ impl<'a> Parser<'a> {
     /// ```
     fn parse_instruction(&mut self, ctx: &mut FunctionContext) -> Result<Instruction, ParseError> {
         let dest_pos = self.pos;
-        let dest_ident = self.expect_local()?;
+        let dest_ident = self.parse_local()?;
         self.expect("'='", |t| matches!(t, TokenKind::Equal))?;
 
         let opcode = self
@@ -604,7 +698,7 @@ impl<'a> Parser<'a> {
             TokenKind::Udiv | TokenKind::Sdiv | TokenKind::Lshr | TokenKind::Ashr => {
                 let op = opcode;
                 self.pos += 1;
-                let exact = self.consume_flag(|t| matches!(t, TokenKind::Exact));
+                let exact = self.consume_if(|t| matches!(t, TokenKind::Exact));
                 let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
                 Ok(match op {
                     TokenKind::Udiv => Instruction::Udiv(Udiv::udiv(lhs, rhs, dest, ty, exact)),
@@ -630,7 +724,7 @@ impl<'a> Parser<'a> {
             // then poison. TODO: Poison the well.
             TokenKind::Or => {
                 self.pos += 1;
-                let disjoint = self.consume_flag(|t| matches!(t, TokenKind::Disjoint));
+                let disjoint = self.consume_if(|t| matches!(t, TokenKind::Disjoint));
                 let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
                 Ok(Instruction::Or(Or::or(lhs, rhs, dest, ty, disjoint)))
             }
@@ -673,7 +767,7 @@ impl<'a> Parser<'a> {
                     Some(TokenKind::Label) => {
                         self.pos += 1;
                         let target_pos = self.pos;
-                        let target = self.expect_local()?;
+                        let target = self.parse_local()?;
                         Ok(Terminator::Branch(
                             ctx.get_or_reserve_block(target, Some(target_pos)),
                         ))
@@ -685,12 +779,12 @@ impl<'a> Parser<'a> {
                         self.expect("'label'", |t| matches!(t, TokenKind::Label))?;
                         let then_pos = self.pos;
                         let then_block =
-                            ctx.get_or_reserve_block(self.expect_local()?, Some(then_pos));
+                            ctx.get_or_reserve_block(self.parse_local()?, Some(then_pos));
                         self.expect("','", |t| matches!(t, TokenKind::Comma))?;
                         self.expect("'label'", |t| matches!(t, TokenKind::Label))?;
                         let else_pos = self.pos;
                         let else_block =
-                            ctx.get_or_reserve_block(self.expect_local()?, Some(else_pos));
+                            ctx.get_or_reserve_block(self.parse_local()?, Some(else_pos));
                         Ok(Terminator::ConditionalBranch {
                             condition,
                             then_block,
@@ -741,4 +835,3 @@ impl<'a> Parser<'a> {
         }
     }
 }
-
