@@ -2,6 +2,7 @@
 //! 
 //! The parser is a hand-written recursive descent parser. We start by parsing the
 //! highest-level structures and then recursively traverse the implied syntax tree.
+//! The grammar is sadly not LL(1).
 //!
 //! Grammars for production rules are provided in EBNF. We use the following notation:
 //! := is a definition
@@ -384,7 +385,7 @@ impl<'a> Parser<'a> {
         Ok(ty)
     }
 
-    /// Consume global `@`-sigil.
+    /// Consume global `@`-sigil. Like in `define @main`.
     ///
     /// ```text
     /// global_identifier := Global(Identifier)
@@ -400,7 +401,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Consume local `%`-sigil.
+    /// Consume local `%`-sigil. Like in `define @main(i1 %arg)`
     ///
     /// ```text
     /// local_identifier := Local(Identifier)
