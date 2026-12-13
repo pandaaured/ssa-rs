@@ -537,7 +537,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Parse the common `int_type operand "," operand` tail and binds the destination SSA value.
+    /// Parse the common `int_type operand "," operand` tail and bind the destination SSA value.
     ///
     /// ```text
     /// binary_rhs := int_type operand "," operand
