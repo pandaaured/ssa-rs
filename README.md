@@ -23,7 +23,14 @@ running. As such, there should be a more definite workflow for adding functional
 program.
 
 ## Adding Instructions
-TODO.
+First, add the instruction in `instructions.rs` as an enum variant `InstructionName(InstructionName)`,
+where the nested `InstructionName` is a struct that is either instantiated via macro, depending on the
+pattern of optional keywords it takes, or is implemented by hand. Such a struct must also have an
+`instruction_name` function which acts as a constructor for said instruction. Add a hyperlink to the
+section of the LLVM Language Reference corresponding to this instruction.
+
+Second, add the instruction to `lex.rs` as a variant of `TokenKind`. Then, add it to one of the various
+lexing functions depending on what behavioral category it falls under.
 
 ## Adding Keywords
 TODO.
