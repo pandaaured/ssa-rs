@@ -2,6 +2,10 @@ use crate::ssa::Operand;
 use crate::ssa::ValueID;
 use crate::types::Type;
 
+/// The following instructions use this information: add, sub, mul, shl
+///
+/// It is used so that if the flags are present and the denoted form of wrap occurs,
+/// the value is poisoned. Used as a compiler optimization.
 #[derive(Debug, PartialEq)]
 pub struct WrapFlags {
     pub nuw: bool,
@@ -91,11 +95,12 @@ macro_rules! oper_disjoint {
     };
 }
 
-/* NOT CURRENTLY BEING USED
+#[derive(Debug, PartialEq)]
 pub enum Cond {
     Eq,
     Ne,
     UGT,
+    UGE,
     ULT,
     ULE,
     SGT,
@@ -103,9 +108,8 @@ pub enum Cond {
     SLT,
     SLE,
 }
-*/
 
-/* NOT CURRENTLY BEING USED
+#[derive(Debug, PartialEq)]
 pub struct ICmp {
     pub lhs: Operand,
     pub rhs: Operand,
@@ -114,9 +118,7 @@ pub struct ICmp {
     pub cond: Cond,
     pub samesign: bool,
 }
-*/
 
-/* NOT CURRENTLY BEING USED
 impl ICmp {
     #[allow(clippy::self_named_constructors)]
     pub fn icmp(
@@ -137,7 +139,6 @@ impl ICmp {
         }
     }
 }
-*/
 
 oper!(Urem => urem, Srem => srem, And => and);
 oper_wrap_flag!(Add => add, Sub => sub, Mul => mul,  Shl => shl);
@@ -146,11 +147,17 @@ oper_disjoint!(Or => or);
 
 #[derive(Debug, PartialEq)]
 pub enum Instruction {
+    /// https://llvm.org/docs/LangRef.html#add-instruction
     Add(Add),
+    /// https://llvm.org/docs/LangRef.html#sub-instruction
     Sub(Sub),
+    /// https://llvm.org/docs/LangRef.html#mul-instruction
     Mul(Mul),
+    /// https://llvm.org/docs/LangRef.html#udiv-instruction
     Udiv(Udiv),
+    /// https://llvm.org/docs/LangRef.html#sdiv-instruction
     Sdiv(Sdiv),
+    /// https://llvm.org/docs/LangRef.html#urem-instruction
     Urem(Urem),
     Srem(Srem),
     Shl(Shl),
@@ -158,4 +165,5 @@ pub enum Instruction {
     Ashr(Ashr),
     And(And),
     Or(Or),
+    ICmp(ICmp),
 }

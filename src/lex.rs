@@ -179,6 +179,18 @@ impl<'a> Lexer<'a> {
             "ashr" => Ok(TokenKind::Ashr),
             "urem" => Ok(TokenKind::Urem),
             "srem" => Ok(TokenKind::Srem),
+            "icmp" => Ok(TokenKind::ICmp),
+
+            "eq" => Ok(TokenKind::Eq),
+            "ne" => Ok(TokenKind::Ne),
+            "ugt" => Ok(TokenKind::UGT),
+            "uge" => Ok(TokenKind::UGE),
+            "ult" => Ok(TokenKind::ULT),
+            "ule" => Ok(TokenKind::ULE),
+            "sgt" => Ok(TokenKind::SGT),
+            "sge" => Ok(TokenKind::SGE),
+            "slt" => Ok(TokenKind::SLT),
+            "sle" => Ok(TokenKind::SLE),
 
             "and" => Ok(TokenKind::And),
             "or" => Ok(TokenKind::Or),
@@ -284,7 +296,7 @@ impl<'a> Lexer<'a> {
 }
 
 /// List of all possible language tokens.
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum TokenKind {
     // --- Binary arithmetic operations (TOKEN + INSTRUCTION) ---
     Add,  // flags: nuw, nsw
@@ -344,62 +356,23 @@ pub enum TokenKind {
     I32,
     I64,
 
+    ICmp,
+
+    Eq,
+    Ne,
+    UGT,
+    UGE,
+    ULT,
+    ULE,
+    SGT,
+    SGE,
+    SLT,
+    SLE,
+    SameSign,
+
     // --- (TOKEN) Identifiers and Literals ---
     Global(Identifier),
     Local(Identifier),
     IntegerLiteral(String),
     LabelName(String),
-}
-
-impl Debug for TokenKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Add => f.write_str("Add"),
-            Self::Sub => f.write_str("Sub"),
-            Self::Mul => f.write_str("Mul"),
-            Self::Udiv => f.write_str("Udiv"),
-            Self::Sdiv => f.write_str("Sdiv"),
-            Self::Urem => f.write_str("Urem"),
-            Self::Srem => f.write_str("Srem"),
-            Self::Shl => f.write_str("Shl"),
-            Self::Ashr => f.write_str("Ashr"),
-            Self::Lshr => f.write_str("Lshr"),
-            Self::And => f.write_str("And"),
-            Self::Or => f.write_str("Or"),
-            Self::Lsqr => f.write_str("Lsqr"),
-            Self::Rsqr => f.write_str("Rsqr"),
-            Self::Lbrace => f.write_str("Lbrace"),
-            Self::Rbrace => f.write_str("Rbrace"),
-            Self::Lparen => f.write_str("Lparen"),
-            Self::Rparen => f.write_str("Rparen"),
-            Self::Less => f.write_str("Less"),
-            Self::Greater => f.write_str("Greater"),
-            Self::Equal => f.write_str("Equal"),
-            Self::Comma => f.write_str("Comma"),
-            Self::Star => f.write_str("Star"),
-            Self::Colon => f.write_str("Colon"),
-            Self::Bar => f.write_str("Bar"),
-            Self::Dots => f.write_str("Dots"),
-            Self::Bang => f.write_str("Bang"),
-            Self::Declare => f.write_str("Declare"),
-            Self::Define => f.write_str("Define"),
-            Self::Ret => f.write_str("Ret"),
-            Self::Void => f.write_str("Void"),
-            Self::I1 => f.write_str("I1"),
-            Self::I8 => f.write_str("I8"),
-            Self::I16 => f.write_str("I16"),
-            Self::I32 => f.write_str("I32"),
-            Self::I64 => f.write_str("I64"),
-            Self::Nuw => f.write_str("Nuw"),
-            Self::Nsw => f.write_str("Nsw"),
-            Self::Exact => f.write_str("Exact"),
-            Self::Br => f.write_str("Br"),
-            Self::Label => f.write_str("Label"),
-            Self::Disjoint => f.write_str("Disjoint"),
-            Self::IntegerLiteral(value) => f.debug_tuple("IntegerLiteral").field(value).finish(),
-            Self::Global(identifier) => f.debug_tuple("Global").field(identifier).finish(),
-            Self::Local(identifier) => f.debug_tuple("Local").field(identifier).finish(),
-            Self::LabelName(identifier) => f.debug_tuple("LabelName").field(identifier).finish(),
-        }
-    }
 }

@@ -78,7 +78,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::instructions::{
-    Add, And, Ashr, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem, WrapFlags,
+    Add, And, Ashr, Cond, ICmp, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem,
+    WrapFlags,
 };
 use crate::lex::{Identifier, TokenKind};
 use crate::ssa::{
@@ -476,6 +477,30 @@ impl<'a> Parser<'a> {
         Ok(ty)
     }
 
+    /// Parse a condition code.
+    ///
+    /// ```text
+    /// cond := "eq" | "ne" | "ugt" | "uge" | "ult" | "ule" | "sgt" | "sge" | "slt"
+    ///       | "sle"
+    /// ```
+    fn parse_cond(&mut self) -> Result<Cond, ParseError> {
+        let cond = match self.peek() {
+            Some(TokenKind::Eq) => Cond::Eq,
+            Some(TokenKind::Ne) => Cond::Ne,
+            Some(TokenKind::UGT) => Cond::UGT,
+            Some(TokenKind::UGE) => Cond::UGE,
+            Some(TokenKind::ULT) => Cond::ULT,
+            Some(TokenKind::ULE) => Cond::ULE,
+            Some(TokenKind::SGT) => Cond::SGT,
+            Some(TokenKind::SGE) => Cond::SGE,
+            Some(TokenKind::SLT) => Cond::SLT,
+            Some(TokenKind::SLE) => Cond::SLE,
+            _ => return Err(self.error("condition code")),
+        };
+        self.pos += 1;
+        Ok(cond)
+    }
+
     /// Parse global identifier.
     /// Consumes global `@`-sigil. Like in `define @main`.
     ///
@@ -652,6 +677,23 @@ impl<'a> Parser<'a> {
         Ok((lhs, rhs, dest, ty))
     }
 
+    fn finish_icmp(
+        &mut self,
+        ctx: &mut FunctionContext,
+        dest_ident: Identifier,
+        dest_pos: usize,
+    ) -> Result<(Cond, Operand, Operand, ValueID, Type), ParseError> {
+        let cond = self.parse_cond()?;
+        let ty = self.parse_int_type()?;
+        let lhs = self.parse_operand(ctx, ty)?;
+        self.expect("','", |t| matches!(t, TokenKind::Comma))?;
+        let rhs = self.parse_operand(ctx, ty)?;
+        let dest = ctx
+            .define_value(dest_ident, Type::I1)
+            .map_err(|msg| self.semantic_error(dest_pos, msg))?;
+        Ok((cond, lhs, rhs, dest, ty))
+    }
+
     /// Parse a single SSA binary instruction.
     ///
     /// ```text
@@ -662,10 +704,13 @@ impl<'a> Parser<'a> {
     ///   | exact_opcode "exact"? int_type operand "," operand
     ///   | plain_opcode int_type operand "," operand
     ///   | "or" "disjoint"? int_type operand "," operand
+    ///   | "icmp" "samesign"? cond int_type operand "," operand
     ///
     /// wrapping_opcode := "add" | "sub" | "mul" | "shl"
     /// exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
     /// plain_opcode    := "urem" | "srem" | "and"
+    /// cond            := "eq" | "ne" | "ugt" | "uge" | "ult" | "ule" | "sgt" | "sge" | "slt"
+    ///                  | "sle"
     /// ```
     fn parse_instruction(&mut self, ctx: &mut FunctionContext) -> Result<Instruction, ParseError> {
         let dest_pos = self.pos;
@@ -727,6 +772,14 @@ impl<'a> Parser<'a> {
                 let disjoint = self.consume_if(|t| matches!(t, TokenKind::Disjoint));
                 let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
                 Ok(Instruction::Or(Or::or(lhs, rhs, dest, ty, disjoint)))
+            }
+            TokenKind::ICmp => {
+                self.pos += 1;
+                let samesign = self.consume_if(|t| matches!(t, TokenKind::SameSign));
+                let (cond, lhs, rhs, dest, ty) = self.finish_icmp(ctx, dest_ident, dest_pos)?;
+                Ok(Instruction::ICmp(ICmp::icmp(
+                    lhs, rhs, dest, ty, cond, samesign,
+                )))
             }
             _ => Err(self.error("instruction opcode")),
         }
