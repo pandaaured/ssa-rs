@@ -140,7 +140,7 @@ impl ICmp {
     }
 }
 
-oper!(Urem => urem, Srem => srem, And => and);
+oper!(Urem => urem, Srem => srem, And => and, Xor => xor);
 oper_wrap_flag!(Add => add, Sub => sub, Mul => mul,  Shl => shl);
 oper_exact!(Udiv => udiv, Sdiv => sdiv, Lshr => lshr, Ashr => ashr);
 oper_disjoint!(Or => or);
@@ -159,12 +159,20 @@ pub enum Instruction {
     Sdiv(Sdiv),
     /// https://llvm.org/docs/LangRef.html#urem-instruction
     Urem(Urem),
+    /// https://llvm.org/docs/LangRef.html#srem-instruction
     Srem(Srem),
+    /// https://llvm.org/docs/LangRef.html#shl-instruction
     Shl(Shl),
+    /// https://llvm.org/docs/LangRef.html#lshr-instruction
     Lshr(Lshr),
+    /// https://llvm.org/docs/LangRef.html#ashr-instruction
     Ashr(Ashr),
+    /// https://llvm.org/docs/LangRef.html#and-instruction
     And(And),
+    /// https://llvm.org/docs/LangRef.html#or-instruction
     Or(Or),
+    /// https://llvm.org/docs/LangRef.html#xor-instruction
+    Xor(Xor),
     /// https://llvm.org/docs/LangRef.html#icmp-instruction
     ICmp(ICmp),
 }

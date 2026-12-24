@@ -81,7 +81,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::instructions::{
     Add, And, Ashr, Cond, ICmp, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem,
-    WrapFlags,
+    WrapFlags, Xor
 };
 use crate::lex::{Identifier, TokenKind};
 use crate::ssa::{
@@ -756,7 +756,7 @@ impl<'a> Parser<'a> {
                 })
             }
             // No funny business here.
-            TokenKind::Urem | TokenKind::Srem | TokenKind::And => {
+            TokenKind::Urem | TokenKind::Srem | TokenKind::And | TokenKind::Xor => {
                 let op = opcode;
                 self.pos += 1;
                 let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
@@ -764,6 +764,7 @@ impl<'a> Parser<'a> {
                     TokenKind::Urem => Instruction::Urem(Urem::urem(lhs, rhs, dest, ty)),
                     TokenKind::Srem => Instruction::Srem(Srem::srem(lhs, rhs, dest, ty)),
                     TokenKind::And => Instruction::And(And::and(lhs, rhs, dest, ty)),
+                    TokenKind::Xor => Instruction::Xor(Xor::xor(lhs, rhs, dest, ty)),
                     _ => unreachable!(),
                 })
             }

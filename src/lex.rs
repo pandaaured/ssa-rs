@@ -194,6 +194,7 @@ impl<'a> Lexer<'a> {
 
             "and" => Ok(TokenKind::And),
             "or" => Ok(TokenKind::Or),
+            "xor" => Ok(TokenKind::Xor),
 
             "i1" => Ok(TokenKind::I1),
             "i8" => Ok(TokenKind::I8),
@@ -314,6 +315,7 @@ pub enum TokenKind {
     Ashr, // flag: exact
     And,  // unflagged
     Or,   // flag: disjoint
+    Xor,   // unflagged
 
     // --- Delimiters (TOKEN) ---
     Lsqr,
