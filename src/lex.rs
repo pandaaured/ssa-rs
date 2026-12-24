@@ -205,6 +205,7 @@ impl<'a> Lexer<'a> {
             "nsw" => Ok(TokenKind::Nsw),
             "exact" => Ok(TokenKind::Exact),
             "disjoint" => Ok(TokenKind::Disjoint),
+            "samesign" => Ok(TokenKind::SameSign),
 
             "br" => Ok(TokenKind::Br),
             "label" => Ok(TokenKind::Label),
