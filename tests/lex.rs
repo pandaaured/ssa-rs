@@ -402,6 +402,347 @@ fn lex_succ_icmp_condition_codes() {
     );
 }
 
+/// EXPECTED PASS
+///
+/// Test for binary instruction modifier keywords. NOT A TEST OF VALID SEMANTICS.
+/// THIS IS NOT SEMANTICALLY CORRECT LLVM IR.
+///
+/// Input content:
+/// ```ll
+///   nuw nsw exact disjoint
+/// ```
+#[test]
+fn lex_succ_binary_modifiers() {
+    let tokens = Lexer::new("nuw nsw exact disjoint")
+        .lex()
+        .expect("binary modifier keywords should lex");
+
+    assert_eq!(
+        tokens,
+        vec![
+            TokenKind::Nuw,
+            TokenKind::Nsw,
+            TokenKind::Exact,
+            TokenKind::Disjoint,
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
+/// Tests `br`, `label`, `LabelName`, and `Colon` tokens across labeled basic blocks.
+///
+/// Input content:
+/// ```ll
+/// define void @branch(i1 %cond) {
+/// entry:
+///   br i1 %cond, label %then, label %else
+/// then:
+///   br label %else
+/// else:
+///   ret void
+/// }
+/// ```
+#[test]
+fn lex_succ_branches_and_labels() {
+    let tokens = Lexer::new(
+        "define void @branch(i1 %cond) {\n\
+         entry:\n\
+           br i1 %cond, label %then, label %else\n\
+         then:\n\
+           br label %else\n\
+         else:\n\
+           ret void\n\
+         }",
+    )
+    .lex()
+    .expect("branches and labels should lex");
+
+    assert_eq!(
+        tokens,
+        vec![
+            TokenKind::Define,
+            TokenKind::Void,
+            TokenKind::Global(Identifier::Named("branch".to_string())),
+            TokenKind::Lparen,
+            TokenKind::I1,
+            TokenKind::Local(Identifier::Named("cond".to_string())),
+            TokenKind::Rparen,
+            TokenKind::Lbrace,
+
+            TokenKind::LabelName("entry".to_string()),
+            TokenKind::Colon,
+            TokenKind::Br,
+            TokenKind::I1,
+            TokenKind::Local(Identifier::Named("cond".to_string())),
+            TokenKind::Comma,
+            TokenKind::Label,
+            TokenKind::Local(Identifier::Named("then".to_string())),
+            TokenKind::Comma,
+            TokenKind::Label,
+            TokenKind::Local(Identifier::Named("else".to_string())),
+
+            TokenKind::LabelName("then".to_string()),
+            TokenKind::Colon,
+            TokenKind::Br,
+            TokenKind::Label,
+            TokenKind::Local(Identifier::Named("else".to_string())),
+
+            TokenKind::LabelName("else".to_string()),
+            TokenKind::Colon,
+            TokenKind::Ret,
+            TokenKind::Void,
+            TokenKind::Rbrace,
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
+/// Tests positive, zero, and negative decimal integer literals. NOT A TEST OF VALID
+/// SEMANTICS. THIS IS NOT SEMANTICALLY CORRECT LLVM IR.
+///
+/// Input content:
+/// ```ll
+///   0 42 -1 -9223372036854775808
+/// ```
+#[test]
+fn lex_succ_integer_literals() {
+    let tokens = Lexer::new("0 42 -1 -9223372036854775808")
+        .lex()
+        .expect("decimal integer literals should lex");
+
+    assert_eq!(
+        tokens,
+        vec![
+            TokenKind::IntegerLiteral("0".to_string()),
+            TokenKind::IntegerLiteral("42".to_string()),
+            TokenKind::IntegerLiteral("-1".to_string()),
+            TokenKind::IntegerLiteral("-9223372036854775808".to_string()),
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
+/// Tests identifier punctuation (`_`, `.`, `$`, `-`), numbered identifiers, and a
+/// label beginning with `_`. NOT A TEST OF VALID SEMANTICS.
+///
+/// Input content:
+/// ```ll
+///   @foo.bar %a-b$c_1 %0 @42 _start:
+/// ```
+#[test]
+fn lex_succ_identifier_punctuation() {
+    let tokens = Lexer::new("@foo.bar %a-b$c_1 %0 @42 _start:")
+        .lex()
+        .expect("identifiers with punctuation should lex");
+
+    assert_eq!(
+        tokens,
+        vec![
+            TokenKind::Global(Identifier::Named("foo.bar".to_string())),
+            TokenKind::Local(Identifier::Named("a-b$c_1".to_string())),
+            TokenKind::Local(Identifier::Numbered(0)),
+            TokenKind::Global(Identifier::Numbered(42)),
+            TokenKind::LabelName("_start".to_string()),
+            TokenKind::Colon,
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
+/// Tests skipping spaces, tabs, CRLF line endings, and comments (including a comment
+/// at EOF without a trailing newline).
+///
+/// Input content:
+/// ```ll
+///   ; leading comment\r\n
+///   \tdefine\tvoid\t@main() {\r\n
+///     ret void } ; eof
+/// ```
+#[test]
+fn lex_succ_comments_and_whitespace() {
+    let tokens = Lexer::new("; leading comment\r\n\tdefine\tvoid\t@main() {\r\n  ret void } ; eof")
+        .lex()
+        .expect("comments and whitespace should be skipped");
+
+    assert_eq!(
+        tokens,
+        vec![
+            TokenKind::Define,
+            TokenKind::Void,
+            TokenKind::Global(Identifier::Named("main".to_string())),
+            TokenKind::Lparen,
+            TokenKind::Rparen,
+            TokenKind::Lbrace,
+            TokenKind::Ret,
+            TokenKind::Void,
+            TokenKind::Rbrace,
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
+/// A comment-only input should have no token stream.
+///
+/// Input content:
+/// ```ll
+///   ; nothing here
+/// ```
+#[test]
+fn lex_succ_empty_input() {
+    let tokens = Lexer::new(" \t\r\n; nothing here")
+        .lex()
+        .expect("comment-only input should lex");
+
+    assert_eq!(tokens, vec![]);
+}
+
+/// EXPECTED FAIL
+///
+/// Fails on an unrecognized keyword (`phi` is not in the lexer's keyword table).
+/// Returns LexError::UnknownWord.
+///
+/// Input content:
+/// ```ll
+/// define i32 @f() { %x = phi i32 }
+/// ```
+#[test]
+fn lex_err_unknown_word() {
+    let err = Lexer::new("define i32 @f() { %x = phi i32 }")
+        .lex()
+        .expect_err("`phi` should not lex");
+    assert!(matches!(err, LexError::UnknownWord { ref word, offset: 23 } if word == "phi"));
+}
+
+/// EXPECTED FAIL
+///
+/// Should not be able to lex nameless sigils.
+/// Returns LexError::InvalidIdentifier.
+///
+/// Input content:
+/// ```ll
+/// define void @f() {
+///   % = add i32 1, 2
+/// }
+/// ```
+#[test]
+fn lex_err_bare_sigil() {
+    let err = Lexer::new("define void @f() { % = add i32 1, 2 }")
+        .lex()
+        .expect_err("Nameless `%` should not lex");
+    assert!(matches!(
+        err,
+        LexError::InvalidIdentifier {
+            offset: 19,
+            message: "Expected a name or number after the sigil.",
+        }
+    ));
+}
+
+/// EXPECTED FAIL
+///
+/// Fails on a numbered identifier containing non-digit characters (`%1a`).
+/// Returns LexError::InvalidIdentifier.
+///
+/// Input content:
+/// ```ll
+/// define void @f() {
+///   %1a = add i32 1, 2
+/// }
+/// ```
+#[test]
+fn lex_err_mixed_numbered_identifier() {
+    let err = Lexer::new("define void @f() { %1a = add i32 1, 2 }")
+        .lex()
+        .expect_err("`%1a` should not lex");
+    assert!(matches!(
+        err,
+        LexError::InvalidIdentifier {
+            offset: 19,
+            message: "A numbered identifier must contain only digits.",
+        }
+    ));
+}
+
+/// EXPECTED FAIL
+///
+/// Sigil name/number should not exceed `u64::MAX`.
+/// Returns LexError::InvalidIdentifier.
+///
+/// Input content:
+/// ```ll
+/// define void @f() {
+///   %99999999999999999999999 = add i32 1, 2
+/// }
+/// ```
+#[test]
+fn lex_err_identifier_overflow() {
+    let err = Lexer::new("define void @f() { %99999999999999999999999 = add i32 1, 2 }")
+        .lex()
+        .expect_err("overflowing numbered identifier should not lex");
+    assert!(matches!(
+        err,
+        LexError::InvalidIdentifier {
+            offset: 19,
+            message: "Identifier number exceeds u64 range.",
+        }
+    ));
+}
+
+/// EXPECTED FAIL
+///
+/// Fails on a `-` not followed by a digit.
+/// Returns LexError::InvalidNumber.
+///
+/// Input content:
+/// ```ll
+/// define i32 @f() {
+///   ret i32 -
+/// }
+/// ```
+#[test]
+fn lex_err_bare_minus() {
+    let err = Lexer::new("define i32 @f() { ret i32 - }")
+        .lex()
+        .expect_err("bare `-` should not lex");
+    assert!(matches!(
+        err,
+        LexError::InvalidNumber {
+            offset: 26,
+            message: "Expected a digit after '-'",
+        }
+    ));
+}
+
+/// EXPECTED FAIL
+///
+/// Fails on a floating-point literal (only decimal integer literals are supported).
+/// Returns LexError::InvalidNumber.
+///
+/// Input content:
+/// ```ll
+/// define i32 @f() {
+///   ret i32 1.5
+/// }
+/// ```
+#[test]
+fn lex_err_float_literal() {
+    let err = Lexer::new("define i32 @f() { ret i32 1.5 }")
+        .lex()
+        .expect_err("`1.5` should not lex");
+    assert!(matches!(
+        err,
+        LexError::InvalidNumber {
+            offset: 26,
+            message: "Only decimal integer literals are supported.",
+        }
+    ));
+}
+
 /// EXPECTED FAIL
 ///
 /// Fails on an unexpected token. Returns LexError::UnexpectedByte ('+')
@@ -420,7 +761,13 @@ fn lex_err_unexpected_byte() {
     let err = Lexer::new(&file_read("err_lex_byte.ll"))
         .lex()
         .expect_err("`+` should not lex");
-    assert!(matches!(err, LexError::UnexpectedByte { .. }));
+    assert!(matches!(
+        err,
+        LexError::UnexpectedByte {
+            byte: b'+',
+            offset: 73,
+        }
+    ));
 }
 
 /// EXPECTED FAIL
@@ -441,7 +788,13 @@ fn lex_err_quoted_identifier() {
     let err = Lexer::new(&file_read("err_lex_ident.ll"))
         .lex()
         .expect_err("quoted identifier should not lex");
-    assert!(matches!(err, LexError::InvalidIdentifier { .. }));
+    assert!(matches!(
+        err,
+        LexError::InvalidIdentifier {
+            offset: 81,
+            message: "Quoted identifiers are currently not supported.",
+        }
+    ));
 }
 
 /// EXPECTED FAIL
@@ -462,5 +815,11 @@ fn lex_err_malformed_number() {
     let err = Lexer::new(&file_read("err_lex_num.ll"))
         .lex()
         .expect_err("`117halo` should not lex");
-    assert!(matches!(err, LexError::InvalidNumber { .. }));
+    assert!(matches!(
+        err,
+        LexError::InvalidNumber {
+            offset: 95,
+            message: "Only decimal integer literals are supported.",
+        }
+    ));
 }
