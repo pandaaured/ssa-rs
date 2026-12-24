@@ -1,2 +1,10 @@
+# RUST
 /target
-/DS_Store
+**/*.rs.bk
+
+# MACOS
+.DS_Store
+._*
+
+# PDF
+doc/*.pdf
