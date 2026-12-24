@@ -57,10 +57,12 @@
 //!   | exact_opcode "exact"? int_type operand "," operand
 //!   | plain_opcode int_type operand "," operand
 //!   | "or" "disjoint"? int_type operand "," operand
+//!   | "icmp" "samesign"? cond int_type operand "," operand
 //!
 //! wrapping_opcode := "add" | "sub" | "mul" | "shl"
 //! exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
 //! plain_opcode    := "urem" | "srem" | "and"
+//! cond            := "eq" | "ne" | "ugt" | "uge" | "ult" | "ule" | "sgt" | "sge" | "slt" | "sle"
 //!
 //! terminator := "ret" "void"
 //!             | "ret" int_type operand
