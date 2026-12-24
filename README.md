@@ -87,6 +87,8 @@ br label <dest>    ; Unconditional branch.
 ; https://llvm.org/docs/LangRef.html#srem-instruction
 <result> = srem <ty> <op1>, <op2>   ; yields ty:result
 
+
+; ====--- BITWISE BINARY OPERATIONS ---====
 ; https://llvm.org/docs/LangRef.html#shl-instruction
 <result> = shl <ty> <op1>, <op2>           ; yields ty:result
 <result> = shl nuw <ty> <op1>, <op2>       ; yields ty:result
@@ -107,6 +109,10 @@ br label <dest>    ; Unconditional branch.
 ; https://llvm.org/docs/LangRef.html#or-instruction
 <result> = or <ty> <op1>, <op2>   ; yields ty:result
 <result> = or disjoint <ty> <op1>, <op2>   ; yields ty:result
+
+; https://llvm.org/docs/LangRef.html#xor-instruction
+<result> = xor <ty> <op1>, <op2>   ; yields ty:result
+
 
 ; ====--- OTHER OPERATIONS ---====
 ; https://llvm.org/docs/LangRef.html#icmp-instruction
@@ -175,10 +181,6 @@ unreachable
 
 <result> = frem [fast-math flags]* <ty> <op1>, <op2>   ; yields ty:result
 
-
-; ====--- BITWISE BINARY OPERATIONS ---====
-; https://llvm.org/docs/LangRef.html#xor-instruction
-<result> = xor <ty> <op1>, <op2>   ; yields ty:result
 
 
 ; ====--- BYTE OPERATIONS ---====
