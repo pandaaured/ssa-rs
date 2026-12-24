@@ -165,5 +165,6 @@ pub enum Instruction {
     Ashr(Ashr),
     And(And),
     Or(Or),
+    /// https://llvm.org/docs/LangRef.html#icmp-instruction
     ICmp(ICmp),
 }
