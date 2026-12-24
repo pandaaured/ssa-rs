@@ -177,24 +177,30 @@ unreachable
 
 
 ; ====--- BITWISE BINARY OPERATIONS ---====
+; https://llvm.org/docs/LangRef.html#xor-instruction
 <result> = xor <ty> <op1>, <op2>   ; yields ty:result
 
 
 ; ====--- BYTE OPERATIONS ---====
+; https://llvm.org/docs/LangRef.html#bitextract-instruction
 <result> = bitextract <ty>, <bty> <source>, <ity> <offset>
 
+; https://llvm.org/docs/LangRef.html#bitinsert-instruction
 <result> = bitinsert <bty> <base>, <ty> <val>, <ity> <offset>
 
 
 ; ====--- VECTOR OPERATIONS ---====
+; https://llvm.org/docs/LangRef.html#extractelement-instruction
 <result> = extractelement <n x <ty>> <val>, <ty2> <idx>  ; yields <ty>
 <result> = extractelement <vscale x n x <ty>> <val>, <ty2> <idx> ; yields <ty>
 
+; https://llvm.org/docs/LangRef.html#insertelement-instruction
 <result> = insertelement <n x <ty>> <val>, <ty> <elt>, <ty2> <idx>
     ; yields <n x <ty>>
 <result> = insertelement <vscale x n x <ty>> <val>, <ty> <elt>, <ty2> <idx>
     ; yields <vscale x n x <ty>>
 
+; https://llvm.org/docs/LangRef.html#shufflevector-instruction
 <result> = shufflevector <n x <ty>> <v1>, <n x <ty>> <v2>, <m x i32> <mask>
     ; yields <m x <ty>>
 <result> = shufflevector <vscale x n x <ty>> <v1>, <vscale x n x <ty>> v2, <vscale x m x i32> <mask>
@@ -202,16 +208,20 @@ unreachable
 
 
 ; ====--- AGGREGATE OPERATIONS ---====
+; https://llvm.org/docs/LangRef.html#extractvalue-instruction
 <result> = extractvalue <aggregate type> <val>, <idx>{, <idx>}*
 
+; https://llvm.org/docs/LangRef.html#insertvalue-instruction
 <result> = insertvalue <aggregate type> <val>, <ty> <elt>, <idx>{, <idx>}*
     ; yields <aggregate type>
 
 
 ; ====--- MEMORY ACCESS AND ADDRESSING OPERATIONS ----===
+; https://llvm.org/docs/LangRef.html#alloca-instruction
 <result> = alloca [inalloca] <type> [, <ty> <NumElements>] [, align <alignment>] [, addrspace(<num>)]
     ; yields type addrspace(num)*:result
 
+; https://llvm.org/docs/LangRef.html#load-instruction
 <result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>]
                     [, !invariant.load !<empty_node>][, !invariant.group !<empty_node>]
                     [, !nonnull !<empty_node>][, !dereferenceable !<deref_bytes_node>]
@@ -224,7 +234,7 @@ unreachable
 !<deref_bytes_node> = !{ i64 <dereferenceable_bytes> }
 !<align_node> = !{ i64 <value_alignment> }
 
-
+; https://llvm.org/docs/LangRef.html#store-instruction
 store [volatile] <ty> <value>, ptr <pointer>[, align <alignment>] [, !nontemporal !<nontemp_node>]
     [, !invariant.group !<empty_node>]                          ; yields void
 store atomic [volatile] [elementwise] <ty> <value>, ptr <pointer> [syncscope("<target-scope>")]
@@ -233,12 +243,17 @@ store atomic [volatile] [elementwise] <ty> <value>, ptr <pointer> [syncscope("<t
 !<nontemp_node> = !{ i32 1 }
 !<empty_node> = !{}
 
+; https://llvm.org/docs/LangRef.html#fence-instruction
 fence [syncscope("<target-scope>")] <ordering>  ; yields void
 
-cmpxchg [weak] [volatile] ptr <pointer>, <ty> <cmp>, <ty> <new> [syncscope("<target-scope>")] <success ordering> <failure ordering>[, align <alignment>] ; yields  { ty, i1 }
+; https://llvm.org/docs/LangRef.html#cmpxchg-instruction
+cmpxchg [weak] [volatile] ptr <pointer>, <ty> <cmp>, <ty> <new> [syncscope("<target-scope>")]
+        <success ordering> <failure ordering>[, align <alignment>] ; yields  { ty, i1 }
 
+; https://llvm.org/docs/LangRef.html#atomicrmw-instruction
 atomicrmw [volatile] [elementwise] <operation> ptr <pointer>, <ty> <value> [syncscope("<target-scope>")] <ordering>[, align <alignment>]  ; yields ty
 
+; https://llvm.org/docs/LangRef.html#getelementptr-instruction
 <result> = getelementptr <ty>, ptr <ptrval>{, <ty> <idx>}*
 <result> = getelementptr inbounds <ty>, ptr <ptrval>{, <ty> <idx>}*
 <result> = getelementptr nusw <ty>, ptr <ptrval>{, <ty> <idx>}*
@@ -246,5 +261,91 @@ atomicrmw [volatile] [elementwise] <operation> ptr <pointer>, <ty> <value> [sync
 <result> = getelementptr inrange(S,E) <ty>, ptr <ptrval>{, <ty> <idx>}*
 <result> = getelementptr <ty>, <N x ptr> <ptrval>, <vector index type> <idx>
 
+
+; ====--- CONVERSION OPERATIONS ---====
+; https://llvm.org/docs/LangRef.html#trunc-to-instruction
+<result> = trunc <ty> <value> to <ty2>             ; yields ty2
+<result> = trunc nsw <ty> <value> to <ty2>         ; yields ty2
+<result> = trunc nuw <ty> <value> to <ty2>         ; yields ty2
+<result> = trunc nuw nsw <ty> <value> to <ty2>     ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#zext-to-instruction
+<result> = zext <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#sext-to-instruction
+<result> = sext <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#fptrunc-to-instruction
+<result> = fptrunc [fast-math flags]* <ty> <value> to <ty2> ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#fpext-to-instruction
+<result> = fpext [fast-math flags]* <ty> <value> to <ty2> ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#fptoui-to-instruction
+<result> = fptoui <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#fptosi-to-instruction
+<result> = fptosi <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#uitofp-to-instruction
+<result> = uitofp [fast-math flags]* [nneg] <ty> <value> to <ty2> ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#sitofp-to-instruction
+<result> = sitofp [fast-math flags]* <ty> <value> to <ty2> ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#ptrtoint-to-instruction
+<result> = ptrtoint <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#ptrtoaddr-to-instruction
+<result> = ptrtoaddr <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#inttoptr-to-instruction
+<result> = inttoptr <ty> <value> to <ty2>[, !dereferenceable !<deref_bytes_node>]
+            [, !dereferenceable_or_null !<deref_bytes_node>][, !nofreeobj !<empty_node>]            
+    ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#bitcast-to-instruction
+<result> = bitcast <ty> <value> to <ty2>             ; yields ty2
+
+; https://llvm.org/docs/LangRef.html#addrspacecast-to-instruction
+<result> = addrspacecast <pty> <ptrval> to <pty2>          ; yields pty2
+<result> = addrspacecast nonnull <pty> <ptrval> to <pty2>  ; yields pty2
+
+
+; ====--- OTHER INSTRUCTIONS ---====
+; https://llvm.org/docs/LangRef.html#phi-instruction
+<result> = phi [fast-math-flags] <ty> [ <val0>, <label0>], ...[, !nonnull !<empty_node>]
+            [, !noundef !<empty_node>][, !range !<range-info>][, !nofpclass !<fpclass-info>]
+            [, !align !<align_node>][, !dereferenceable !<deref_bytes_node>]
+            [, !dereferenceable_or_null !<deref_bytes_node>]
+
+; https://llvm.org/docs/LangRef.html#select-instruction
+<result> = select [fast-math flags] selty <cond>, <ty> <val1>, <ty> <val2>             
+    ; yields ty
+    ; selty is either i1 or {<N x i1>}
+
+; https://llvm.org/docs/LangRef.html#freeze-instruction
+<result> = freeze ty <val>    ; yields ty:result
+
+<result> = [tail | musttail | notail ] call [fast-math flags] [cconv] [ret attrs] [addrspace(<num>)]
+           <ty>|<fnty> <fnptrval>(<function args>) [fn attrs] [ operand bundles ]
+
+<resultval> = va_arg <va_list*> <arglist>, <argty
+
+; https://llvm.org/docs/LangRef.html#landingpad-instruction
+<resultval> = landingpad <resultty> <clause>+
+<resultval> = landingpad <resultty> cleanup <clause>*
+
+<clause> := catch <type> <value>
+<clause> := filter <array constant type> <array constant>
+
+; https://llvm.org/docs/LangRef.html#catchpad-instruction
+<resultval> = catchpad within <catchswitch> [<args>*]
+
+; https://llvm.org/docs/LangRef.html#cleanuppad-instruction
+<resultval> = cleanuppad within <parent> [<args>*]
 ```
-TODO: Fill out all sections after this one.
+
+# REFERENCES
+The syntax in the above sections was taken directly from the 
+[LLVM Language Refernece](https://llvm.org/docs/LangRef.html#llvm-language-reference-manual)
