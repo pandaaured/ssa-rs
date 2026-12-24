@@ -3,5 +3,3 @@ define void @f() {
   %"bad" = add i32 1, 2
   ret void
 }
-
-

@@ -187,7 +187,6 @@ fn lex_succ_icmp_instruction() {
     );
 }
 
-
 /// EXPECTED PASS
 ///
 /// Test for condition code lexing. NOT A TEST OF VALID SEMANTICS. THIS IS NOT
@@ -230,9 +229,9 @@ fn lex_succ_icmp_condition_codes() {
 /// File contents:
 /// ```ll
 /// ; Lexing error (Unexpected byte, +)
-/// define void @f() { 
-///   %x = add i32 1 + 2 
-///   ret void 
+/// define void @f() {
+///   %x = add i32 1 + 2
+///   ret void
 /// }
 /// ```
 #[test]
