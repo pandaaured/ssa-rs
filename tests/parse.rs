@@ -231,7 +231,7 @@ fn parse_succ_binop_flags() {
 /// }
 /// ```
 #[test]
-fn parses_branches_and_labeled_blocks() {
+fn parse_succ_branches_and_labeled_blocks() {
     let module = parse_ir(
         "define i32 @choose(i1 %cond, i32 %x, i32 %y) {\n\
          entry:\n\
@@ -274,7 +274,7 @@ fn parses_branches_and_labeled_blocks() {
 /// }
 /// ```
 #[test]
-fn parses_icmp_with_samesign_and_cond() {
+fn parse_succ_icmp_with_samesign_and_cond() {
     let module = parse_ir(&file_read("icmp.ll")).expect("icmp.ll should parse");
 
     let block = &module.functions[0].blocks[0];
@@ -308,7 +308,7 @@ fn parses_icmp_with_samesign_and_cond() {
 /// }
 /// ```
 #[test]
-fn rejects_icmp_missing_condition_code() {
+fn parse_err_icmp_missing_condition_code() {
     let result = parse_ir("define i1 @f(i32 %a) { %r = icmp i32 %a, 1 ret i1 %r }");
     assert_eq!(
         result,

@@ -140,6 +140,187 @@ fn lex_succ_decls_and_functions() {
 
 /// EXPECTED PASS
 ///
+/// Tests binary instruction keywords and bitwise binary operation keywords.
+///
+/// File name: binary.ll
+/// File contents:
+/// ```ll
+/// define void @binary_instructions(i32 %a, i32 %b) {
+///  %1 = add i32 %a, %b
+///   ; fadd
+///   %2 = sub i32 %a, %b
+///   ; fsub
+///   %3 = mul i32 %a, %b
+///   ; fmul
+///   %4 = udiv i32 %a, %b
+///   %5 = sdiv i32 %a, %b
+///   ; fdiv
+///   %6 = urem i32 %a, %b
+///   %7 = srem i32 %a, %b
+///   ; frem
+///   ret void
+/// }
+
+/// define void @bitwise_binary_op(i32 %a, i32 %b) {
+///   %1 = shl i32 %a, %b
+///   %2 = lshr i32 %a, %b
+///   %3 = ashr i32 %a, %b
+///   %4 = and i32 %a, %b
+///   %5 = or  i32 %a, %b
+///   %6 = xor i32 %a, %b
+///   ret void
+/// }
+/// ```
+#[test]
+fn lex_succ_binary_instr_and_bitwise_ops() {
+    let tokens = Lexer::new(&file_read("binary.ll"))
+        .lex()
+        .expect("binary.ll should lex");
+
+    assert_eq!(
+        tokens,
+        vec![
+            TokenKind::Define,
+            TokenKind::Void,
+            TokenKind::Global(Identifier::Named("binary_instructions".to_string())),
+            TokenKind::Lparen,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+            TokenKind::Rparen,
+            TokenKind::Lbrace,
+
+            TokenKind::Local(Identifier::Numbered(1)),
+            TokenKind::Equal,
+            TokenKind::Add,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+            
+            TokenKind::Local(Identifier::Numbered(2)),
+            TokenKind::Equal,
+            TokenKind::Sub,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+            
+            TokenKind::Local(Identifier::Numbered(3)),
+            TokenKind::Equal,
+            TokenKind::Mul,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(4)),
+            TokenKind::Equal,
+            TokenKind::Udiv,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(5)),
+            TokenKind::Equal,
+            TokenKind::Sdiv,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(6)),
+            TokenKind::Equal,
+            TokenKind::Urem,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(7)),
+            TokenKind::Equal,
+            TokenKind::Srem,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Ret,
+            TokenKind::Void,
+            TokenKind::Rbrace,
+
+            TokenKind::Define,
+            TokenKind::Void,
+            TokenKind::Global(Identifier::Named("bitwise_binary_op".to_string())),
+            TokenKind::Lparen,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+            TokenKind::Rparen,
+            TokenKind::Lbrace,
+
+            TokenKind::Local(Identifier::Numbered(1)),
+            TokenKind::Equal,
+            TokenKind::Shl,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(2)),
+            TokenKind::Equal,
+            TokenKind::Lshr,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(3)),
+            TokenKind::Equal,
+            TokenKind::Ashr,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(4)),
+            TokenKind::Equal,
+            TokenKind::And,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(5)),
+            TokenKind::Equal,
+            TokenKind::Or,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Local(Identifier::Numbered(6)),
+            TokenKind::Equal,
+            TokenKind::Xor,
+            TokenKind::I32,
+            TokenKind::Local(Identifier::Named("a".to_string())),
+            TokenKind::Comma,
+            TokenKind::Local(Identifier::Named("b".to_string())),
+
+            TokenKind::Ret,
+            TokenKind::Void,
+            TokenKind::Rbrace,
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
 /// Tests a basic instruction compare function.
 ///
 /// File name: icmp.ll
