@@ -43,7 +43,7 @@ fn parse_succ_decl_and_noparam_func() {
         module.declarations[0].name,
         Identifier::Named("init".into())
     );
-    assert_eq!(module.declarations[0].params, vec![Type::I32, Type::I64]);
+    assert_eq!(module.declarations[0].params, vec![Type::Int(32), Type::Int(64)]);
     assert_eq!(module.declarations[0].return_type, Type::Void);
 
     assert_eq!(module.functions.len(), 1);
@@ -99,13 +99,13 @@ fn parse_succ_decl_all_param_styles() {
     );
     assert_eq!(
         module.declarations[1].params,
-        vec![Type::I1, Type::I16, Type::I32, Type::I64]
+        vec![Type::Int(1), Type::Int(16), Type::Int(32), Type::Int(64)]
     );
-    assert_eq!(module.declarations[1].return_type, Type::I8);
+    assert_eq!(module.declarations[1].return_type, Type::Int(8));
 
     assert_eq!(module.declarations[2].name, Identifier::Numbered(0));
-    assert_eq!(module.declarations[2].params, vec![Type::I32, Type::I64]);
-    assert_eq!(module.declarations[2].return_type, Type::I64);
+    assert_eq!(module.declarations[2].params, vec![Type::Int(32), Type::Int(64)]);
+    assert_eq!(module.declarations[2].return_type, Type::Int(64));
 
     assert_eq!(module.functions.len(), 2);
     assert_eq!(module.functions[0].name, Identifier::Named("noop".into()));
@@ -121,11 +121,11 @@ fn parse_succ_decl_all_param_styles() {
         Instruction::Add(Add::add(
             Operand::Value(ValueID(0)),
             Operand::Constant {
-                ty: Type::I16,
+                ty: Type::Int(16),
                 value: 0
             },
             ValueID(1),
-            Type::I16,
+            Type::Int(16),
             WrapFlags {
                 nuw: false,
                 nsw: false
@@ -174,7 +174,7 @@ fn parse_succ_binop_flags() {
             Operand::Value(ValueID(0)),
             Operand::Value(ValueID(1)),
             ValueID(2),
-            Type::I32,
+            Type::Int(32),
             WrapFlags {
                 nuw: true,
                 nsw: true
@@ -186,11 +186,11 @@ fn parse_succ_binop_flags() {
         Instruction::Sdiv(Sdiv::sdiv(
             Operand::Value(ValueID(3)),
             Operand::Constant {
-                ty: Type::I32,
+                ty: Type::Int(32),
                 value: 2
             },
             ValueID(4),
-            Type::I32,
+            Type::Int(32),
             true,
         ))
     );
@@ -199,11 +199,11 @@ fn parse_succ_binop_flags() {
         Instruction::Or(Or::or(
             Operand::Value(ValueID(4)),
             Operand::Constant {
-                ty: Type::I32,
+                ty: Type::Int(32),
                 value: 4
             },
             ValueID(5),
-            Type::I32,
+            Type::Int(32),
             true,
         ))
     );
@@ -284,7 +284,7 @@ fn parse_succ_icmp_with_samesign_and_cond() {
             Operand::Value(ValueID(0)),
             Operand::Value(ValueID(1)),
             ValueID(2),
-            Type::I32,
+            Type::Int(32),
             Cond::SLT,
             true,
         ))
@@ -315,7 +315,7 @@ fn parse_err_icmp_missing_condition_code() {
         Err(ParseError::UnexpectedToken {
             position: 11,
             expected: "condition code",
-            found: "I32".into(),
+            found: "IntType(32)".into(),
         })
     );
 }

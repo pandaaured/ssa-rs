@@ -39,6 +39,19 @@ TODO.
 TODO.
 
 ## Implemented sections of LLVM IR
+### Functions
+Currently, we implement a very restricted subset of the standard notion of a function in LLVM IR.
+This looks something like
+```ll
+; ====--- FUNCTIONS ---====
+define <ResultType> @<FunctionName> ([argument list]) { ... }
+; the argument list is comma separated, arguments each have the following form:
+<type> [name]
+
+declare <ResultType> @<FunctionName> ([argument list])
+```
+Please see the unimplemented section for the features in a function definition that we have not yet
+implemented.
 
 ### Instructions
 This contains the list of currently accepted instructions in LLVM IR in the orde
@@ -121,6 +134,145 @@ br label <dest>    ; Unconditional branch.
 ```
 
 ## Unimplemented sections of LLVM IR
+### Linkage Types
+Global variables and functions have one type of linkage out of all in the following list:
+```ll
+private
+internal
+available_externally
+linkonce
+weak
+common
+appending
+extern_weak
+linkonce_odr, weak_odr
+external
+```
+
+### Calling Conventions
+Functions, calls, and invokes have optional calling conventions associated with them.
+We enforce an invariant that the calling convention associated with a caller and callee
+must match, otherwise we have undefined behavior.
+```ll
+ccc ; This is the default if no other is specified.
+fastcc
+coldcc
+ghccc
+cc 11
+anyregcc
+preserve_mostcc
+preserve_allcc
+preserve_nonecc
+cxx_fast_tlscc
+tailcc
+swiftcc
+swifttailcc
+cfguard_checkcc
+cc <n>
+```
+
+
+### Functions
+This is what the standard definition of a function looks like in LLVM IR.
+```ll
+; ====--- FUNCTIONS ---====
+define [linkage] [PreemptionSpecifier] [visibility] [DLLStorageClass]
+       [cconv] [ret attrs]
+       <ResultType> @<FunctionName> ([argument list])
+       [(unnamed_addr|local_unnamed_addr)] [AddrSpace] [fn Attrs]
+       [section "name"] [partition "name"] [comdat [($name)]] [align N]
+       [prefalign(N)] [gc] [prefix Constant] [prologue Constnat]
+       [personality Constant] (!name !N)* { ... }
+; the argument list is comma separated, arguments each have the following form:
+<type> [parameter Attrs] [name]
+
+declare [linkage] [visibility] [DLLStorageClass]
+        [cconv] [ret attrs]
+        <ResultType> @<FunctionName> ([argument list])
+        [(unnamed_addr|local_unnamed_addr)] [align N] [gc]
+        [prefix Constant] [prologue Constant]
+```
+
+### Types
+We list all the appropriate types for LLVM IR.
+```ll
+; ====--- VOID TYPE ---====
+void
+
+
+; ====--- FUNCTION TYPE ---====
+<returntype> (<parameter list>)
+; the parameter list is a comma separated list of type specifiers.
+
+
+; ====--- OPAQUE STRUCTURE TYPES ---====
+%X = type opaque
+%52 = type opaque
+
+@g = external global %X
+
+
+; ====--- FIRST CLASS TYPES ---====
+; ------- SINGLE VALUE TYPES -------
+https://llvm.org/docs/LangRef.html#integer-type
+iN ; integer types, all N values work.
+
+; https://llvm.org/docs/LangRef.html#byte-type
+bN ; byte types
+
+; https://llvm.org/docs/LangRef.html#floating-point-types
+half ; 16 bit floating-point
+bfloat
+float
+double
+fp128
+x86_fp80
+ppc_fp128
+
+; https://llvm.org/docs/LangRef.html#x86-amx-type
+x86_amx
+
+; https://llvm.org/docs/LangRef.html#pointer-type
+ptr
+ptr addrspace(<n>)
+
+; https://llvm.org/docs/LangRef.html#target-extension-type
+target("label")
+target("label", void)
+target("label", void, i32)
+target("label", 0, 1, 2)
+target("label", void, i32, 0, 1, 2)
+
+; https://llvm.org/docs/LangRef.html#vector-type
+< <# elements> x <elementtype> >          ; Fixed-length vector
+< vscale x <# elements> x <elementtype> > ; Scalable vector
+
+
+; ------- LABEL TYPE -------
+; https://llvm.org/docs/LangRef.html#label-type
+label
+
+
+; ------- TOKEN TYPE -------
+; https://llvm.org/docs/LangRef.html#label-type
+token
+
+
+; ------- METADATA TYPE -------
+; https://llvm.org/docs/LangRef.html#metadata-type
+metadata
+
+
+; ------- AGGREGATE TYPES -------
+; https://llvm.org/docs/LangRef.html#array-type
+[<# elements> x <elementtype>]
+
+; https://llvm.org/docs/LangRef.html#structure-type
+%T1 = type { <type list> }     ; Identified normal struct type
+%T2 = type <{ <type list> }>   ; Identified packed struct type
+```
+
+
 
 ### Instructions
 The following instructions have yet to be implemented in LLVM IR. Again presented

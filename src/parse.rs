@@ -81,7 +81,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::instructions::{
     Add, And, Ashr, Cond, ICmp, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem,
-    WrapFlags, Xor
+    WrapFlags, Xor,
 };
 use crate::lex::{Identifier, TokenKind};
 use crate::ssa::{
@@ -450,33 +450,32 @@ impl<'a> Parser<'a> {
     fn parse_type(&mut self) -> Result<Type, ParseError> {
         let ty = match self.peek() {
             Some(TokenKind::Void) => Type::Void,
-            Some(TokenKind::I1) => Type::I1,
-            Some(TokenKind::I8) => Type::I8,
-            Some(TokenKind::I16) => Type::I16,
-            Some(TokenKind::I32) => Type::I32,
-            Some(TokenKind::I64) => Type::I64,
+            Some(TokenKind::IntType(u32)) => Type::Int(*u32),
             _ => return Err(self.error("type")),
         };
         self.pos += 1;
         Ok(ty)
     }
 
-    /// Parse an integer value/parameter type.
+    /// Parse an integer value/parameter type. The LLVM specification suggests that
+    /// the number N in the string "iN" should satisfy the following invariant:
+    /// 1 <= N && N <= 8388607, the latter of which is (1 << 23) - 1.
     ///
     /// ```text
-    /// int_type := "i1" | "i8" | "i16" | "i32" | "i64"
+    /// int_type := IntType
     /// ```
     fn parse_int_type(&mut self) -> Result<Type, ParseError> {
-        let ty = match self.peek() {
-            Some(TokenKind::I1) => Type::I1,
-            Some(TokenKind::I8) => Type::I8,
-            Some(TokenKind::I16) => Type::I16,
-            Some(TokenKind::I32) => Type::I32,
-            Some(TokenKind::I64) => Type::I64,
+        let size = match self.peek() {
+            Some(TokenKind::IntType(u32)) => *u32,
             _ => return Err(self.error("integer type")),
         };
+        if !(1..=(1 << 23) - 1).contains(&size) {
+            return Err(self.semantic_error(self.pos, 
+                    format!("integer bid witth {size} must be in 1..=8338607")));
+        }
+
         self.pos += 1;
-        Ok(ty)
+        Ok(Type::Int(size))
     }
 
     /// Parse a condition code.
@@ -691,7 +690,7 @@ impl<'a> Parser<'a> {
         self.expect("','", |t| matches!(t, TokenKind::Comma))?;
         let rhs = self.parse_operand(ctx, ty)?;
         let dest = ctx
-            .define_value(dest_ident, Type::I1)
+            .define_value(dest_ident, Type::Int(1))
             .map_err(|msg| self.semantic_error(dest_pos, msg))?;
         Ok((cond, lhs, rhs, dest, ty))
     }
@@ -828,9 +827,9 @@ impl<'a> Parser<'a> {
                             ctx.get_or_reserve_block(target, Some(target_pos)),
                         ))
                     }
-                    Some(TokenKind::I1) => {
+                    Some(TokenKind::IntType(1)) => {
                         self.pos += 1;
-                        let condition = self.parse_operand(ctx, Type::I1)?;
+                        let condition = self.parse_operand(ctx, Type::Int(1))?;
                         self.expect("','", |t| matches!(t, TokenKind::Comma))?;
                         self.expect("'label'", |t| matches!(t, TokenKind::Label))?;
                         let then_pos = self.pos;

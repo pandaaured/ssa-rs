@@ -1,5 +1,3 @@
-use std::fmt::Debug;
-
 /// Lexing error type. While lexing, we either encounter an unknown word (token
 /// in an inappropriate place), or an unexpected byte.
 #[derive(Debug, thiserror::Error)]
@@ -196,12 +194,6 @@ impl<'a> Lexer<'a> {
             "or" => Ok(TokenKind::Or),
             "xor" => Ok(TokenKind::Xor),
 
-            "i1" => Ok(TokenKind::I1),
-            "i8" => Ok(TokenKind::I8),
-            "i16" => Ok(TokenKind::I16),
-            "i32" => Ok(TokenKind::I32),
-            "i64" => Ok(TokenKind::I64),
-
             "nuw" => Ok(TokenKind::Nuw),
             "nsw" => Ok(TokenKind::Nsw),
             "exact" => Ok(TokenKind::Exact),
@@ -211,10 +203,16 @@ impl<'a> Lexer<'a> {
             "br" => Ok(TokenKind::Br),
             "label" => Ok(TokenKind::Label),
 
-            _ => Err(LexError::UnknownWord {
-                word: word.to_owned(),
-                offset: start,
-            }),
+            _ => {
+                // integer types
+                if let Some(res) = Self::lex_type_width(word, 'i', start) {
+                    return res.map(TokenKind::IntType);
+                }
+                Err(LexError::UnknownWord {
+                    word: word.to_owned(),
+                    offset: start,
+                })
+            }
         }
     }
 
@@ -295,6 +293,17 @@ impl<'a> Lexer<'a> {
             Ok(Identifier::Named(name.to_owned()))
         }
     }
+
+    fn lex_type_width(word: &str, prefix: char, offset: usize) -> Option<Result<u32, LexError>> {
+        let digits = word.strip_prefix(prefix)?;
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        Some(digits.parse::<u32>().map_err(|_| LexError::InvalidNumber {
+            offset,
+            message: "Type width exceeds u32 range.",
+        }))
+    }
 }
 
 /// List of all possible language tokens.
@@ -315,7 +324,7 @@ pub enum TokenKind {
     Ashr, // flag: exact
     And,  // unflagged
     Or,   // flag: disjoint
-    Xor,   // unflagged
+    Xor,  // unflagged
 
     // --- Delimiters (TOKEN) ---
     Lsqr,
@@ -353,11 +362,7 @@ pub enum TokenKind {
 
     // --- (TOKEN and TYPE) Keywords for types  ---
     Void,
-    I1,
-    I8,
-    I16,
-    I32,
-    I64,
+    IntType(u32),
 
     ICmp,
 

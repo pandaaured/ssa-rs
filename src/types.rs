@@ -1,9 +1,10 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+//! The module for typing.
+//!
+
+/// Represents allowed types in our IR.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Type {
-    I1, // Boolean
-    I8,
-    I16,
-    I32,
-    I64,
     Void,
+    Int(u32),
+    // There will be future additions here.
 }
