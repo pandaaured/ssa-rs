@@ -10,7 +10,7 @@ pub fn file_read(name: &str) -> String {
         .unwrap_or_else(|e| panic!("test file {name:?} should be readable: {e}"))
 }
 
-/// Read a test file to a string, then lex it. 
+/// Read a test file to a string, then lex it.
 /// REQUIRES: The file lexes successfully!
 #[allow(dead_code)]
 pub fn parse_ir(src: &str) -> Result<Module, ParseError> {
