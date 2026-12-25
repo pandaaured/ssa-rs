@@ -11,26 +11,26 @@ use crate::types::Type;
 /// + Bitwise binary operations: <https://llvm.org/docs/LangRef.html#bitwise-binary-operations>
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BinOp {
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#add-instruction>
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = add <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = add nuw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = add nsw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = add nuw nsw <ty> <op1>, <op2> ; yields ty:result
     /// ```
     Add,
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#sub-instruction>
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = sub <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = sub nuw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = sub nsw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = sub nuw nsw <ty> <op1>, <op2> ; yields ty:result
     /// ```
     Sub,
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#mul-instruction>
+    /// ===---- BINARY OPERATION ----===
     /// ```ll
     /// <result> = mul <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = mul nuw <ty> <op1>, <op2>     ; yields ty:result
@@ -38,34 +38,34 @@ pub enum BinOp {
     /// <result> = mul nuw nsw <ty> <op1>, <op2> ; yields ty:result
     /// ```
     Mul,
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#udiv-instruction>
+    /// ===---- BINARY OPERATION ----===
     /// ```ll
     /// <result> = udiv <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = udiv exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Udiv,
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#sdiv-instruction>
+    /// ===---- BINARY OPERATION ----===
     /// ```ll
     /// <result> = sdiv <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = sdiv exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Sdiv,
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#urem-instruction>
+    /// ===---- BINARY OPERATION ----===
     /// ```ll
     /// <result> = urem <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Urem,
-    /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#srem-instruction>
+    /// ===---- BINARY OPERATION ----===
     /// ```ll
     /// <result> = srem <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Srem,
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#shl-instruction>
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
     /// <result> = shl <ty> <op1>, <op2>           ; yields ty:result
     /// <result> = shl nuw <ty> <op1>, <op2>       ; yields ty:result
@@ -73,35 +73,35 @@ pub enum BinOp {
     /// <result> = shl nuw nsw <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Shl,
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#lshr-instruction>
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
     /// <result> = lshr <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = lshr exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Lshr,
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#ashr-instruction>
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
     /// <result> = ashr <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = ashr exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Ashr,
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#and-instruction>
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
     /// <result> = and <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     And,
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#or-instruction>
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
     /// <result> = or <ty> <op1>, <op2>   ; yields ty:result
     /// <result> = or disjoint <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Or,
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#xor-instruction>
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
     /// <result> = xor <ty> <op1>, <op2>   ; yields ty:result
     /// ```
@@ -128,9 +128,8 @@ impl BinOp {
     }
 }
 
-/// Flags that can be present in binary operations. Note that these flags are
-/// mutually exclusive. Multiple variants of BinOpFlag cannot occur in the same
-/// instruction.
+/// Data representation of all optional/modifier flags in binary instructions
+/// in LLVM IR. These include `nuw`, `nsw`, `exact`, and `disjoint`.
 #[derive(Debug, PartialEq)]
 pub enum BinOpFlags {
     /// Behavior of binary operations is as expected according to the LangRef.
@@ -143,9 +142,7 @@ pub enum BinOpFlags {
     Disjoint
 }
 
-/// Flags that can be present in arithmetic operations that can overflow and wrap
-/// around. If either of these flags is `true`, poison any values that meet the
-/// requirements of the flags for compiler optimization.
+/// Data representation of `nuw` and `nsw` in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct WrapFlags {
     /// No unsigned wrap.
@@ -154,17 +151,67 @@ pub struct WrapFlags {
     pub nsw: bool,
 }
 
-/// Data for a binary instruction in the LLVM Language Reference.
+/// Data representation of binary instructions in LLVM IR. These include
+/// `add`, `sub`, `mul`, `udiv`, `sdiv`, `urem`, `srem`, `shl`, `lshr`,
+/// `ashr`, `and`, `or`, and `xor`.
+///
+/// # No flags
+/// ```ll
+/// %dest = urem i32 %foo, %bar
+/// ```
+/// + `op` corresponds to `urem`
+/// + `lhs` corresponds to `%foo`,
+/// + `rhs` corresponds to `%bar`
+/// + `dest` corresponds to `%dest`
+/// + `ty` corresponds to `i32` 
+/// + `flags` is `None`, since no flags are present.
+///
+/// # Wrap flags
+/// ```ll
+/// %dest1 = sub nuw i32 %r1, %r2
+/// %dest2 = sub nsw i32 %r1, %r2
+/// %dest3 = sub nuw nsw i32 %r1, %r2
+/// %dest4 = sub i32 %r1, %r2
+/// ```
+/// + `op` corresponds to `sub` in all cases.
+/// + `lhs` corresponds to `%r1` in all cases.
+/// + `rhs` corresponds to `%r2` in all cases.
+/// + `dest` corresponds to `%dest1` in case 1, `%dest2` in case 2,  `%dest3` in case 3,
+///    and `%dest4` in case 4.
+/// + `ty` corresponds to `i32` in all cases.
+/// + `flags` is `BinOpFlags::WrapFlags` with the following mappings: 
+///   ```txt
+///   "nuw"       => BinOpFlags(WrapFlags { nuw: true, nsw: false }) |
+///   "nsw"       => BinOpFlags(WrapFlags { nuw: false, nsw: true }) |
+///   "nuw" "nsw" => BinOpFlags(WrapFlags { nuw: true, nsw: true }) |
+///   ""          => BinOpFlags(WrapFlags { nuw: false, nsw: false })
+///   ```
+///
+///  # Exact/Disjoint flags
+///  Similar setup as previous sections, presenting only special cases:
+///  ```ll
+///  %bar = or disjoint i32 %reg1, %reg2
+///  %bar = lshr exact i32 %reg1, %reg2
+///  ```
+///  + In the `disjoint` case, `BinOpFlags::Disjoint`.
+///  + In the `exact` case, `BinOpFlags::Exact`.
 #[derive(Debug, PartialEq)]
 pub struct Binary {
+    /// `urem` in `%r = urem i32 %foo, %bar`.
     pub op: BinOp,
+    /// `%foo` in `%r = urem i32 %foo, %bar`.
     pub lhs: Operand,
+    /// `%bar` in `%r = urem i32 %foo, %bar`.
     pub rhs: Operand,
+    /// `%r` in `%r = urem i32 %foo, %bar`.
     pub dest: ValueID,
+    /// `i32` in `%r = urem i32 %foo, %bar`.
     pub ty: Type,
+    /// `BinOpFlags::None` in `%r = urem i32 %foo, %bar`.
     pub flags: BinOpFlags
 }
 
+/// Data representation of `icmp` in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct ICmp {
     pub lhs: Operand,
@@ -218,6 +265,7 @@ impl Cond {
     }
 }
 
+/// Data representation of `phi` in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct Phi {
     pub dest: ValueID,
@@ -225,6 +273,7 @@ pub struct Phi {
     pub incoming: Vec<(Operand, BlockID)>,
 }
 
+/// Data representation of `load` in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct Load {
     pub dest: ValueID,
@@ -234,6 +283,7 @@ pub struct Load {
     pub align: Option<u64>,
 }
 
+/// Data representation of `store` in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct Store {
     pub ty: Type,
@@ -243,6 +293,7 @@ pub struct Store {
     pub align: Option<u64>,
 }
 
+/// Data representation of `call` in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct Call {
     pub dest: Option<ValueID>,
