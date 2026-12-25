@@ -71,6 +71,8 @@ impl<'a> Lexer<'a> {
                 b')' => TokenKind::Rparen,
                 b'{' => TokenKind::Lbrace,
                 b'}' => TokenKind::Rbrace,
+                b'[' => TokenKind::Lsqr,
+                b']' => TokenKind::Rsqr,
                 b'=' => TokenKind::Equal,
                 b',' => TokenKind::Comma,
                 b':' => TokenKind::Colon,
@@ -202,6 +204,13 @@ impl<'a> Lexer<'a> {
 
             "br" => Ok(TokenKind::Br),
             "label" => Ok(TokenKind::Label),
+            "ptr" => Ok(TokenKind::Ptr),
+            "phi" => Ok(TokenKind::Phi),
+            "load" => Ok(TokenKind::Load),
+            "store" => Ok(TokenKind::Store),
+            "call" => Ok(TokenKind::Call),
+            "volatile" => Ok(TokenKind::Volatile),
+            "align" => Ok(TokenKind::Align),
 
             _ => {
                 // integer types
@@ -363,6 +372,7 @@ pub enum TokenKind {
     // --- (TOKEN and TYPE) Keywords for types  ---
     Void,
     IntType(u32),
+    Ptr,
 
     ICmp,
 
@@ -377,6 +387,13 @@ pub enum TokenKind {
     SLT,
     SLE,
     SameSign,
+
+    Phi,
+    Load,
+    Store,
+    Call,
+    Volatile,
+    Align,
 
     // --- (TOKEN) Identifiers and Literals ---
     Global(Identifier),
