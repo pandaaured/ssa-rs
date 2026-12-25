@@ -25,26 +25,7 @@
 //! |         Function          |
 //! |         Function          |
 //! -----------------------------
-//!
-//! We would represent the above function like so:
-//!
-//! Function {
-//!   id: 1, // function ID
-//!   params: [1, 2], // value IDs
-//!   return_type: Type::Int,
-//!   blocks: [ BasicBlock {
-//!     id: 1, // basic block ID
-//!     phis: [],
-//!     instructions: [
-//!       TODO: Finish this
-//!
-//!     ]
-//!   }
-//!   ]
 //! ```
-//!
-//!
-//!
 
 use std::collections::HashMap;
 
