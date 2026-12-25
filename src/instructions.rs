@@ -1,3 +1,5 @@
+//! Instructions for LLVM IR.
+
 use crate::ssa::{BlockID, FunctionID, Operand, ValueID};
 use crate::types::Type;
 
@@ -11,72 +13,98 @@ use crate::types::Type;
 pub enum BinOp {
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#add-instruction>
+    /// ```ll
     /// <result> = add <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = add nuw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = add nsw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = add nuw nsw <ty> <op1>, <op2> ; yields ty:result
+    /// ```
     Add,
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#sub-instruction>
+    /// ```ll
     /// <result> = sub <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = sub nuw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = sub nsw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = sub nuw nsw <ty> <op1>, <op2> ; yields ty:result
+    /// ```
     Sub,
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#mul-instruction>
+    /// ```ll
     /// <result> = mul <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = mul nuw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = mul nsw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = mul nuw nsw <ty> <op1>, <op2> ; yields ty:result
+    /// ```
     Mul,
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#udiv-instruction>
+    /// ```ll
     /// <result> = udiv <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = udiv exact <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Udiv,
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#sdiv-instruction>
+    /// ```ll
     /// <result> = sdiv <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = sdiv exact <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Sdiv,
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#urem-instruction>
+    /// ```ll
     /// <result> = urem <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Urem,
     /// ===---- BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#srem-instruction>
+    /// ```ll
     /// <result> = srem <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Srem,
     /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#shl-instruction>
+    /// ```ll
     /// <result> = shl <ty> <op1>, <op2>           ; yields ty:result
     /// <result> = shl nuw <ty> <op1>, <op2>       ; yields ty:result
     /// <result> = shl nsw <ty> <op1>, <op2>       ; yields ty:result
     /// <result> = shl nuw nsw <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Shl,
     /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#lshr-instruction>
+    /// ```ll
     /// <result> = lshr <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = lshr exact <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Lshr,
     /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#ashr-instruction>
+    /// ```ll
     /// <result> = ashr <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = ashr exact <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Ashr,
     /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#and-instruction>
+    /// ```ll
     /// <result> = and <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     And,
     /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#or-instruction>
+    /// ```ll
     /// <result> = or <ty> <op1>, <op2>   ; yields ty:result
     /// <result> = or disjoint <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Or,
     /// ===---- BITWISE BINARY OPERATION ----===
     /// Reference: <https://llvm.org/docs/LangRef.html#xor-instruction>
+    /// ```ll
     /// <result> = xor <ty> <op1>, <op2>   ; yields ty:result
+    /// ```
     Xor
 }
 
@@ -147,7 +175,7 @@ pub struct ICmp {
     pub samesign: bool,
 }
 
-/// The condition codes used as an argument to the `icmp` instruction. 
+/// The condition codes used as an argument to the `icmp` instruction.
 /// Reference: <https://llvm.org/docs/LangRef.html#id324>
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Cond {

@@ -1,4 +1,4 @@
-//! Module with keywords and metadata related to LLVM.
+//! Keywords and metadata for LLVM IR.
 
 /// The linkage types for global variables and functions.
 /// <https://llvm.org/docs/LangRef.html#linkage-types>

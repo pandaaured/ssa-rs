@@ -1,6 +1,4 @@
-//! Module for printing our SSA IR not directly as data structures, but as LLVM
-//! IR again. Allows for significantly more readability as the structures get
-//! ever larger.
+//! Serializing our SSA IR into LLVM IR written as a string.
 
 use std::collections::HashMap;
 use std::fmt::{self, Write};

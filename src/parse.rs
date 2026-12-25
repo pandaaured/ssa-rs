@@ -1,4 +1,4 @@
-//! Parse LLVM IR into ssa-rs' custom intermediate representation data structures.
+//! Parse LLVM IR into `ssa-rs`'s custom intermediate representation data structures.
 //!
 //! The parser is a hand-written recursive descent parser. We start by parsing the
 //! highest-level structures and then recursively traverse the implied syntax tree.
@@ -26,6 +26,7 @@
 //! Each function documents its relevant production rules, but we include all such rules at the
 //! top of the document to serve as a useful reference for all rules in one location.
 //!
+//! ```text
 //! ====--- BEGIN LLVM IR GRAMMAR ---====
 //!
 //! module := (declaration | function)*
@@ -92,6 +93,7 @@
 //!            ; semantically, `IntegerLiteral` must fit in `i64` and is rejected for `ptr`
 //!
 //! ====--- END LLVM IR GRAMMAR ---====
+//! ```
 
 use std::collections::{HashMap, HashSet};
 

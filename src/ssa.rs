@@ -1,4 +1,4 @@
-//! This module defines the SSA language we are implementing.
+//! SSA IR data structures and internal representations.
 //!
 //! Suppose we have the following LLVM IR and would like to represent it as a
 //! collection of data structures such that we can parse it, apply transformations

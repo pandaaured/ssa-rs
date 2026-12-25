@@ -1,3 +1,4 @@
+//! Lexing LLVM IR.
 use crate::instructions::{BinOp, Cond};
 
 /// Lexing error type. While lexing, we either encounter an unknown word (token

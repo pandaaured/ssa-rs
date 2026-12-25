@@ -1,4 +1,4 @@
-//! The module for typing.
+//! Typing LLVM IR.
 
 /// Represents allowed types in our IR.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
