@@ -8,12 +8,10 @@ potential future projects.
 # USAGE
 This project requires an installation of Rust.
 
-*Currently*, this project only acts as a lexer for small amounts of LLVM IR, but the infrastructure 
-is in place for it to do much more than just lex LLVM IR. To run the project, simply input
-`cargo run -- <file_path>`. The expected output should be a sequence of tokens if the input
-was a legitimate LLVM IR file. (For future reference: only need to implement recursive parsing
-functions for sub-components of modules and functions and will be able to have fully extracted an
-SSA representation of an LLVM IR program).
+We implement both an LLVM IR lexer (`ssa_rs::lex`) and a single-pass recursive-descent
+parser (`ssa_rs::parse`) into our SSA IR (`ssa_rs::ssa`). The CLI (`cargo run -- <file_path>`)
+currently runs the lexer and prints the resulting token stream; run `cargo test` to execute both
+lexer and parser test suites.
 
 TODO: Make a command line interface that is more consistent and functional!
 
@@ -53,8 +51,22 @@ declare <ResultType> @<FunctionName> ([argument list])
 Please see the unimplemented section for the features in a function definition that we have not yet
 implemented.
 
+### Types
+```ll
+; ====--- VOID TYPE ---====
+void
+
+; ====--- FIRST CLASS TYPES ---====
+; ------- SINGLE VALUE TYPES -------
+; https://llvm.org/docs/LangRef.html#integer-type
+iN ; integer types (1 <= N <= 8388607)
+
+; https://llvm.org/docs/LangRef.html#pointer-type
+ptr ; opaque pointer 
+```
+
 ### Instructions
-This contains the list of currently accepted instructions in LLVM IR in the orde
+This contains the list of currently accepted instructions in LLVM IR in the order
 in which they occur in the LLVM Language Reference.
 ```ll
 ; ====--- TERMINATOR INSTRUCTIONS ---====
@@ -127,10 +139,24 @@ br label <dest>    ; Unconditional branch.
 <result> = xor <ty> <op1>, <op2>   ; yields ty:result
 
 
+; ====--- MEMORY ACCESS AND ADDRESSING OPERATIONS ---====
+; https://llvm.org/docs/LangRef.html#load-instruction
+<result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>]
+
+; https://llvm.org/docs/LangRef.html#store-instruction
+store [volatile] <ty> <value>, ptr <pointer>[, align <alignment>] ; yields void
+
+
 ; ====--- OTHER OPERATIONS ---====
 ; https://llvm.org/docs/LangRef.html#icmp-instruction
-<result> = icmp <cond> <ty> <op1>, <op2>   ; yields i1 or <N x i1>:result
-<result> = icmp samesign <cond> <ty> <op1>, <op2>   ; yields i1 or <N x i1>:result
+<result> = icmp <cond> <ty> <op1>, <op2>   ; yields i1
+<result> = icmp samesign <cond> <ty> <op1>, <op2>   ; yields i1
+
+; https://llvm.org/docs/LangRef.html#phi-instruction
+<result> = phi <ty> [ <val0>, <label0> ], ... ; labeled blocks only
+
+; https://llvm.org/docs/LangRef.html#call-instruction
+[<result> =] call <ty> @<fn>(<function args>) ; direct calls only (includes @llvm.* intrinsics)
 ```
 
 ## Unimplemented sections of LLVM IR
@@ -181,7 +207,7 @@ define [linkage] [PreemptionSpecifier] [visibility] [DLLStorageClass]
        <ResultType> @<FunctionName> ([argument list])
        [(unnamed_addr|local_unnamed_addr)] [AddrSpace] [fn Attrs]
        [section "name"] [partition "name"] [comdat [($name)]] [align N]
-       [prefalign(N)] [gc] [prefix Constant] [prologue Constnat]
+       [prefalign(N)] [gc] [prefix Constant] [prologue Constant]
        [personality Constant] (!name !N)* { ... }
 ; the argument list is comma separated, arguments each have the following form:
 <type> [parameter Attrs] [name]
@@ -194,12 +220,8 @@ declare [linkage] [visibility] [DLLStorageClass]
 ```
 
 ### Types
-We list all the appropriate types for LLVM IR.
+We list the remaining unimplemented types for LLVM IR.
 ```ll
-; ====--- VOID TYPE ---====
-void
-
-
 ; ====--- FUNCTION TYPE ---====
 <returntype> (<parameter list>)
 ; the parameter list is a comma separated list of type specifiers.
@@ -214,9 +236,6 @@ void
 
 ; ====--- FIRST CLASS TYPES ---====
 ; ------- SINGLE VALUE TYPES -------
-https://llvm.org/docs/LangRef.html#integer-type
-iN ; integer types, all N values work.
-
 ; https://llvm.org/docs/LangRef.html#byte-type
 bN ; byte types
 
@@ -233,8 +252,7 @@ ppc_fp128
 x86_amx
 
 ; https://llvm.org/docs/LangRef.html#pointer-type
-ptr
-ptr addrspace(<n>)
+ptr addrspace(<n>) ; plain `ptr` (addrspace 0) is implemented
 
 ; https://llvm.org/docs/LangRef.html#target-extension-type
 target("label")
@@ -502,4 +520,4 @@ atomicrmw [volatile] [elementwise] <operation> ptr <pointer>, <ty> <value> [sync
 
 # REFERENCES
 The syntax in the above sections was taken directly from the 
-[LLVM Language Refernece](https://llvm.org/docs/LangRef.html#llvm-language-reference-manual)
+[LLVM Language Reference](https://llvm.org/docs/LangRef.html#llvm-language-reference-manual)

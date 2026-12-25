@@ -241,40 +241,40 @@ oper_disjoint!(Or => or);
 
 #[derive(Debug, PartialEq)]
 pub enum Instruction {
-    /// https://llvm.org/docs/LangRef.html#add-instruction
+    /// <https://llvm.org/docs/LangRef.html#add-instruction>
     Add(Add),
-    /// https://llvm.org/docs/LangRef.html#sub-instruction
+    /// <https://llvm.org/docs/LangRef.html#sub-instruction>
     Sub(Sub),
-    /// https://llvm.org/docs/LangRef.html#mul-instruction
+    /// <https://llvm.org/docs/LangRef.html#mul-instruction>
     Mul(Mul),
-    /// https://llvm.org/docs/LangRef.html#udiv-instruction
+    /// <https://llvm.org/docs/LangRef.html#udiv-instruction>
     Udiv(Udiv),
-    /// https://llvm.org/docs/LangRef.html#sdiv-instruction
+    /// <https://llvm.org/docs/LangRef.html#sdiv-instruction>
     Sdiv(Sdiv),
-    /// https://llvm.org/docs/LangRef.html#urem-instruction
+    /// <https://llvm.org/docs/LangRef.html#urem-instruction>
     Urem(Urem),
-    /// https://llvm.org/docs/LangRef.html#srem-instruction
+    /// <https://llvm.org/docs/LangRef.html#srem-instruction>
     Srem(Srem),
-    /// https://llvm.org/docs/LangRef.html#shl-instruction
+    /// <https://llvm.org/docs/LangRef.html#shl-instruction>
     Shl(Shl),
-    /// https://llvm.org/docs/LangRef.html#lshr-instruction
+    /// <https://llvm.org/docs/LangRef.html#lshr-instruction>
     Lshr(Lshr),
-    /// https://llvm.org/docs/LangRef.html#ashr-instruction
+    /// <https://llvm.org/docs/LangRef.html#ashr-instruction>
     Ashr(Ashr),
-    /// https://llvm.org/docs/LangRef.html#and-instruction
+    /// <https://llvm.org/docs/LangRef.html#and-instruction>
     And(And),
-    /// https://llvm.org/docs/LangRef.html#or-instruction
+    /// <https://llvm.org/docs/LangRef.html#or-instruction>
     Or(Or),
-    /// https://llvm.org/docs/LangRef.html#xor-instruction
+    /// <https://llvm.org/docs/LangRef.html#xor-instruction>
     Xor(Xor),
-    /// https://llvm.org/docs/LangRef.html#icmp-instruction
+    /// <https://llvm.org/docs/LangRef.html#icmp-instruction>
     ICmp(ICmp),
-    /// https://llvm.org/docs/LangRef.html#phi-instruction
+    /// <https://llvm.org/docs/LangRef.html#phi-instruction>
     Phi(Phi),
-    /// https://llvm.org/docs/LangRef.html#load-instruction
+    /// <https://llvm.org/docs/LangRef.html#load-instruction>
     Load(Load),
-    /// https://llvm.org/docs/LangRef.html#store-instruction
+    /// <https://llvm.org/docs/LangRef.html#store-instruction>
     Store(Store),
-    /// https://llvm.org/docs/LangRef.html#call-instruction
+    /// <https://llvm.org/docs/LangRef.html#call-instruction>
     Call(Call),
 }
