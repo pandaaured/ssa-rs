@@ -584,19 +584,19 @@ fn lex_succ_empty_input() {
 
 /// EXPECTED FAIL
 ///
-/// Fails on an unrecognized keyword (`phi` is not in the lexer's keyword table).
+/// Fails on an unrecognized keyword (`foo` is not in the lexer's keyword table).
 /// Returns LexError::UnknownWord.
 ///
 /// Input content:
 /// ```ll
-/// define i32 @f() { %x = phi i32 }
+/// define i32 @f() { %x = foo i32 }
 /// ```
 #[test]
 fn lex_err_unknown_word() {
-    let err = Lexer::new("define i32 @f() { %x = phi i32 }")
+    let err = Lexer::new("define i32 @f() { %x = foo i32 }")
         .lex()
-        .expect_err("`phi` should not lex");
-    assert!(matches!(err, LexError::UnknownWord { ref word, offset: 23 } if word == "phi"));
+        .expect_err("`foo` should not lex");
+    assert!(matches!(err, LexError::UnknownWord { ref word, offset: 23 } if word == "foo"));
 }
 
 /// EXPECTED FAIL
