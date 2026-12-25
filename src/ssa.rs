@@ -33,15 +33,15 @@ use crate::instructions::Instruction;
 use crate::lex::Identifier;
 use crate::types::Type;
 
-/// A unique identifier for each value in an SSA program.
+/// A unique identifier for each value in a function.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ValueID(pub u32);
 
-/// A unique identifier for each basic block in an SSA program.
+/// A unique identifier for each basic block in a function
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BlockID(pub u32);
 
-/// A unique identifier for each function in an SSA program.
+/// A unique identifier for each function in a module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FunctionID(pub u32);
 
@@ -54,20 +54,18 @@ pub struct FunctionDecl {
     pub return_type: Type,
 }
 
-///
 /// The coarsest granularity for program representation currently supported by
-/// the AST. A module simply contains the functions that a program needs to run.
+/// the IR. A module simply contains the functions and declarations that a
+/// program needs to run.
 #[derive(Debug, PartialEq)]
 pub struct Module {
     pub declarations: Vec<FunctionDecl>,
     pub functions: Vec<Function>,
 }
 
-/// Represents a function. Each function has a unique identifier. We define the function
-/// to be generic over the type of the ID and the Block type, which we pass the types
-/// CFGFunction and SSAFunction into Module to obtain.
-///
+/// Represents a function. Each function has a unique identifier.
 /// Consider again the example
+///
 /// ```ll
 /// define i32 @add(i32 x, i32 y) {
 ///   %add = add i32 %x, %y
@@ -75,7 +73,7 @@ pub struct Module {
 /// }
 /// ```
 ///
-/// The return type is i32 in LLVM IR, so we communicate this by using Type::I32
+/// The return type is `i32` in LLVM IR, so we communicate this by using Type::Int(32)
 /// as the return_type field's value.
 #[derive(Debug, PartialEq)]
 pub struct Function {
@@ -97,13 +95,14 @@ pub struct Function {
 }
 
 /// Operands for instructions. For reference, the definition of an operand per
-/// `en.wikipedia.org/wiki/Operand` is "the object of a mathematical operation".
-/// Hence, Instructions like add act on operands (2 + 2)
-///                                               |
-///                                               ^
-///                                             Operand
-/// We do not store the type information of operands locally to save space. This
-/// comes at the cost of requiring a lookup.
+/// <en.wikipedia.org/wiki/Operand> is "the object of a mathematical operation".
+/// Hence, Instructions like `add` act on operands:
+/// ```txt
+/// (2 + 2)
+///  |   |
+///  ^   ^
+/// Operands
+/// ```
 #[derive(Debug, PartialEq)]
 pub enum Operand {
     Value(ValueID),
@@ -113,7 +112,7 @@ pub enum Operand {
 /// The minimal unit of structure in the SSA representation of a program.
 /// In our model of SSA, we provide each block with an ID for lookup, a collection of
 /// phi nodes to indicate possible control flow, a collection of instructions to
-/// perform, and a terminator block determining to where control flows after
+/// perform, and a terminator determining to where control flows after
 /// traversing the block.
 #[derive(Debug, PartialEq)]
 pub struct BasicBlock {
@@ -126,11 +125,13 @@ pub struct BasicBlock {
 
 /// The terminator of a basic block functions to determine how control is passed
 /// from the basic block to other parts of the program. This can be done in several
-/// ways: (1) it can exit the current function, returning a value optionally;
-/// (2) it can transfer control over to another basic block unconditionally akin to
-/// a jump instruction; (3) it can conditionally branch and choose between two basic
-/// blocks based on some condition. Note that we can use terminators for both
-/// `BasicBlock`s and `CFGBasicBlocks` which lack `phis`.
+/// ways:
+///
+/// 1) it can exit the current function, returning a value optionally;
+/// 2) it can transfer control over to another basic block unconditionally akin to
+/// a jump instruction;
+/// 3) it can conditionally branch and choose between two basic
+/// blocks based on some condition.
 #[derive(Debug, PartialEq)]
 pub enum Terminator {
     /// A return statement. Note that these exit the current _function_ in addition
