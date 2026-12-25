@@ -112,7 +112,7 @@ impl<'a> Lexer<'a> {
         self.bytes.get(self.pos).copied().unwrap_or(0)
     }
 
-    /// Consume the byte and advance if bytes match. Otnerwise, state is
+    /// Consume the byte and advance if bytes match. Otherwise, state is
     /// unmodified.
     fn _consume_if(&mut self, b: u8) -> bool {
         match self.peek() == b {
