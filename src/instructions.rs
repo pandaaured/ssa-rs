@@ -30,8 +30,8 @@ pub enum BinOp {
     /// ```
     Sub,
     /// Reference: <https://llvm.org/docs/LangRef.html#mul-instruction>
-    /// ===---- BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = mul <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = mul nuw <ty> <op1>, <op2>     ; yields ty:result
     /// <result> = mul nsw <ty> <op1>, <op2>     ; yields ty:result
@@ -39,34 +39,34 @@ pub enum BinOp {
     /// ```
     Mul,
     /// Reference: <https://llvm.org/docs/LangRef.html#udiv-instruction>
-    /// ===---- BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = udiv <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = udiv exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Udiv,
     /// Reference: <https://llvm.org/docs/LangRef.html#sdiv-instruction>
-    /// ===---- BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = sdiv <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = sdiv exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Sdiv,
     /// Reference: <https://llvm.org/docs/LangRef.html#urem-instruction>
-    /// ===---- BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = urem <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Urem,
     /// Reference: <https://llvm.org/docs/LangRef.html#srem-instruction>
-    /// ===---- BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BINARY OPERATION ----===
     /// <result> = srem <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Srem,
     /// Reference: <https://llvm.org/docs/LangRef.html#shl-instruction>
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// <result> = shl <ty> <op1>, <op2>           ; yields ty:result
     /// <result> = shl nuw <ty> <op1>, <op2>       ; yields ty:result
     /// <result> = shl nsw <ty> <op1>, <op2>       ; yields ty:result
@@ -74,35 +74,35 @@ pub enum BinOp {
     /// ```
     Shl,
     /// Reference: <https://llvm.org/docs/LangRef.html#lshr-instruction>
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// <result> = lshr <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = lshr exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Lshr,
     /// Reference: <https://llvm.org/docs/LangRef.html#ashr-instruction>
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// <result> = ashr <ty> <op1>, <op2>         ; yields ty:result
     /// <result> = ashr exact <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Ashr,
     /// Reference: <https://llvm.org/docs/LangRef.html#and-instruction>
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// <result> = and <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     And,
     /// Reference: <https://llvm.org/docs/LangRef.html#or-instruction>
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// <result> = or <ty> <op1>, <op2>   ; yields ty:result
     /// <result> = or disjoint <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Or,
     /// Reference: <https://llvm.org/docs/LangRef.html#xor-instruction>
-    /// ===---- BITWISE BINARY OPERATION ----===
     /// ```ll
+    /// ===---- BITWISE BINARY OPERATION ----===
     /// <result> = xor <ty> <op1>, <op2>   ; yields ty:result
     /// ```
     Xor
