@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::fmt::{self, Write};
 
 use crate::ssa::{BasicBlock, BlockID, Function, FunctionID, FunctionDecl, Module, Operand, Terminator, ValueID};
-use crate::instructions::{BinOpFlags, Cond, Instruction, WrapFlags};
+use crate::instructions::{BinOpFlags, Instruction, WrapFlags};
 use crate::lex::{Identifier};
 use crate::types::Type;
 
@@ -146,11 +146,7 @@ fn write_instruction<W: Write>(
             writeln!(out)
         }
         Instruction::ICmp(i) => {
-            let cond = match i.cond {
-                Cond::Eq => "eq", Cond::Ne => "ne",
-                Cond::UGT => "ugt", Cond::UGE => "uge", Cond::ULT => "ult", Cond::ULE => "ule",
-                Cond::SGT => "sgt", Cond::SGE => "sge", Cond::SLT => "slt", Cond::SLE => "sle"
-            };
+            let cond =  i.cond.as_str();
             write!(out, "  {} = icmp", val_name(i.dest))?;
             if i.samesign { write!(out, " samesign")?; }
             write!(out, " {cond} {} ", fmt_type(i.ty))?;

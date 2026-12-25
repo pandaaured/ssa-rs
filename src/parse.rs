@@ -685,16 +685,7 @@ impl<'a> Parser<'a> {
     /// ```
     fn parse_cond(&mut self) -> Result<Cond, ParseError> {
         let cond = match self.peek() {
-            Some(TokenKind::Cond(Cond::Eq)) => Cond::Eq,
-            Some(TokenKind::Cond(Cond::Ne)) => Cond::Ne,
-            Some(TokenKind::Cond(Cond::UGT)) => Cond::UGT,
-            Some(TokenKind::Cond(Cond::UGE)) => Cond::UGE,
-            Some(TokenKind::Cond(Cond::ULT)) => Cond::ULT,
-            Some(TokenKind::Cond(Cond::ULE)) => Cond::ULE,
-            Some(TokenKind::Cond(Cond::SGT)) => Cond::SGT,
-            Some(TokenKind::Cond(Cond::SGE)) => Cond::SGE,
-            Some(TokenKind::Cond(Cond::SLT)) => Cond::SLT,
-            Some(TokenKind::Cond(Cond::SLE)) => Cond::SLE,
+            Some(TokenKind::Cond(cond)) => *cond,
             _ => return Err(self.error("condition code")),
         };
         self.pos += 1;
@@ -999,7 +990,7 @@ impl<'a> Parser<'a> {
             }
         }
 
-        Ok(Instruction::Phi(Phi::phi(dest, ty, incoming)))
+        Ok(Instruction::Phi(Phi { dest, ty, incoming } ))
     }
 
     fn parse_optional_align(&mut self) -> Result<Option<u64>, ParseError> {
@@ -1042,7 +1033,7 @@ impl<'a> Parser<'a> {
         let dest = ctx
             .define_value(dest_ident, ty)
             .map_err(|msg| self.semantic_error(dest_pos, msg))?;
-        Ok(Instruction::Load(Load::load(dest, ty, ptr, volatile, align)))
+        Ok(Instruction::Load(Load { dest, ty, ptr, volatile, align } ))
     }
 
     /// Parse a `store` instruction.
@@ -1059,9 +1050,7 @@ impl<'a> Parser<'a> {
         self.expect("'ptr'", |t| matches!(t, TokenKind::Ptr))?;
         let ptr = self.parse_operand(ctx, Type::Ptr { addrspace: 0 })?;
         let align = self.parse_optional_align()?;
-        Ok(Instruction::Store(Store::store(
-            ty, value, ptr, volatile, align,
-        )))
+        Ok(Instruction::Store(Store { ty, value, ptr, volatile, align }))
     }
 
     /// Parse a direct `call` instruction.
@@ -1124,12 +1113,7 @@ impl<'a> Parser<'a> {
             None => None,
         };
 
-        Ok(Instruction::Call(Call::call(
-            dest,
-            callee,
-            return_type,
-            args,
-        )))
+        Ok(Instruction::Call(Call { dest, callee, return_type, args }))
     }
 
     /// Parse a single non-phi SSA instruction.
@@ -1193,9 +1177,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
                 let samesign = self.consume_if(|t| matches!(t, TokenKind::SameSign));
                 let (cond, lhs, rhs, dest, ty) = self.finish_icmp(ctx, dest_ident, dest_pos)?;
-                Ok(Instruction::ICmp(ICmp::icmp(
-                    lhs, rhs, dest, ty, cond, samesign,
-                )))
+                Ok(Instruction::ICmp(ICmp { lhs, rhs, dest, ty, cond, samesign }))
             }
             TokenKind::Load => self.parse_load(ctx, dest_ident, dest_pos),
             TokenKind::Call => self.parse_call(mod_ctx, ctx, Some((dest_ident, dest_pos))),

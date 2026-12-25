@@ -138,20 +138,6 @@ pub struct Binary {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum Cond {
-    Eq,
-    Ne,
-    UGT,
-    UGE,
-    ULT,
-    ULE,
-    SGT,
-    SGE,
-    SLT,
-    SLE,
-}
-
-#[derive(Debug, PartialEq)]
 pub struct ICmp {
     pub lhs: Operand,
     pub rhs: Operand,
@@ -161,23 +147,45 @@ pub struct ICmp {
     pub samesign: bool,
 }
 
-impl ICmp {
-    #[allow(clippy::self_named_constructors)]
-    pub fn icmp(
-        lhs: Operand,
-        rhs: Operand,
-        dest: ValueID,
-        ty: Type,
-        cond: Cond,
-        samesign: bool,
-    ) -> ICmp {
-        ICmp {
-            lhs,
-            rhs,
-            dest,
-            ty,
-            cond,
-            samesign,
+/// The condition codes used as an argument to the `icmp` instruction. 
+/// Reference: <https://llvm.org/docs/LangRef.html#id324>
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Cond {
+    /// Equal.
+    Eq,
+    /// Not equal.
+    Ne,
+    /// Unsigned greater than.
+    UGT,
+    /// Unsigned greater than or equal.
+    UGE,
+    /// Unsigned less than.
+    ULT,
+    /// Unsigned less than or equal.
+    ULE,
+    /// Signed greater than.
+    SGT,
+    /// Signed greater than or equal.
+    SGE,
+    /// Signed less than.
+    SLT,
+    /// Signed less than or equal.
+    SLE,
+}
+
+impl Cond {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Eq => "eq",
+            Self::Ne => "neq",
+            Self::UGT => "ugt",
+            Self::UGE => "uge",
+            Self::ULT => "ult",
+            Self::ULE => "ule",
+            Self::SGT => "sgt",
+            Self::SGE => "sge",
+            Self::SLT => "slt",
+            Self::SLE => "sle"
         }
     }
 }
@@ -189,13 +197,6 @@ pub struct Phi {
     pub incoming: Vec<(Operand, BlockID)>,
 }
 
-impl Phi {
-    #[allow(clippy::self_named_constructors)]
-    pub fn phi(dest: ValueID, ty: Type, incoming: Vec<(Operand, BlockID)>) -> Phi {
-        Phi { dest, ty, incoming }
-    }
-}
-
 #[derive(Debug, PartialEq)]
 pub struct Load {
     pub dest: ValueID,
@@ -203,25 +204,6 @@ pub struct Load {
     pub ptr: Operand,
     pub volatile: bool,
     pub align: Option<u64>,
-}
-
-impl Load {
-    #[allow(clippy::self_named_constructors)]
-    pub fn load(
-        dest: ValueID,
-        ty: Type,
-        ptr: Operand,
-        volatile: bool,
-        align: Option<u64>,
-    ) -> Load {
-        Load {
-            dest,
-            ty,
-            ptr,
-            volatile,
-            align,
-        }
-    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -233,48 +215,12 @@ pub struct Store {
     pub align: Option<u64>,
 }
 
-impl Store {
-    #[allow(clippy::self_named_constructors)]
-    pub fn store(
-        ty: Type,
-        value: Operand,
-        ptr: Operand,
-        volatile: bool,
-        align: Option<u64>,
-    ) -> Store {
-        Store {
-            ty,
-            value,
-            ptr,
-            volatile,
-            align,
-        }
-    }
-}
-
 #[derive(Debug, PartialEq)]
 pub struct Call {
     pub dest: Option<ValueID>,
     pub callee: FunctionID,
     pub return_type: Type,
     pub args: Vec<(Type, Operand)>,
-}
-
-impl Call {
-    #[allow(clippy::self_named_constructors)]
-    pub fn call(
-        dest: Option<ValueID>,
-        callee: FunctionID,
-        return_type: Type,
-        args: Vec<(Type, Operand)>,
-    ) -> Call {
-        Call {
-            dest,
-            callee,
-            return_type,
-            args,
-        }
-    }
 }
 
 #[derive(Debug, PartialEq)]

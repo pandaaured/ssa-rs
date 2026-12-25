@@ -284,14 +284,14 @@ fn parse_succ_icmp_with_samesign_and_cond() {
     let block = &module.functions[0].blocks[0];
     assert_eq!(
         block.instructions[0],
-        Instruction::ICmp(ICmp::icmp(
-            Operand::Value(ValueID(0)),
-            Operand::Value(ValueID(1)),
-            ValueID(2),
-            Type::Int(32),
-            Cond::SLT,
-            true,
-        ))
+        Instruction::ICmp(ICmp {
+            lhs: Operand::Value(ValueID(0)),
+            rhs: Operand::Value(ValueID(1)),
+            dest: ValueID(2),
+            ty: Type::Int(32),
+            cond: Cond::SLT,
+            samesign: true,
+        })
     );
     assert_eq!(
         block.terminator,
@@ -342,10 +342,10 @@ fn parse_succ_phi_with_forward_value() {
     assert_eq!(loop_block.phis.len(), 1);
     assert_eq!(
         loop_block.phis[0],
-        Instruction::Phi(Phi::phi(
-            ValueID(1),
-            Type::Int(32),
-            vec![
+        Instruction::Phi(Phi {
+            dest: ValueID(1),
+            ty: Type::Int(32),
+            incoming: vec![
                 (
                     Operand::Constant {
                         ty: Type::Int(32),
@@ -355,7 +355,7 @@ fn parse_succ_phi_with_forward_value() {
                 ),
                 (Operand::Value(ValueID(2)), BlockID(1)),
             ],
-        ))
+        })
     );
 }
 
@@ -590,23 +590,23 @@ fn parse_succ_load_and_store() {
     assert_eq!(
         block.instructions,
         vec![
-            Instruction::Store(Store::store(
-                Type::Int(32),
-                Operand::Constant {
+            Instruction::Store(Store {
+                ty: Type::Int(32),
+                value: Operand::Constant {
                     ty: Type::Int(32),
                     value: 7,
                 },
-                Operand::Value(ValueID(0)),
-                true,
-                Some(4),
-            )),
-            Instruction::Load(Load::load(
-                ValueID(1),
-                Type::Int(32),
-                Operand::Value(ValueID(0)),
-                false,
-                Some(4),
-            )),
+                ptr: Operand::Value(ValueID(0)),
+                volatile: true,
+                align: Some(4),
+            }),
+            Instruction::Load(Load {
+                dest: ValueID(1),
+                ty: Type::Int(32),
+                ptr: Operand::Value(ValueID(0)),
+                volatile: false,
+                align: Some(4),
+            }),
         ]
     );
 }
@@ -647,28 +647,33 @@ fn parse_succ_call_forward_void_and_intrinsic() {
     let instrs = &module.functions[0].blocks[0].instructions;
     assert_eq!(
         instrs[0],
-        Instruction::Call(Call::call(None, FunctionID(2), Type::Void, vec![]))
+        Instruction::Call(Call {
+            dest: None,
+            callee: FunctionID(2),
+            return_type: Type::Void,
+            args: vec![],
+        })
     );
     assert_eq!(
         instrs[1],
-        Instruction::Call(Call::call(
-            Some(ValueID(2)),
-            FunctionID(0),
-            Type::Int(32),
-            vec![
+        Instruction::Call(Call {
+            dest: Some(ValueID(2)),
+            callee: FunctionID(0),
+            return_type: Type::Int(32),
+            args: vec![
                 (Type::Int(32), Operand::Value(ValueID(0))),
                 (Type::Int(32), Operand::Value(ValueID(1))),
             ],
-        ))
+        })
     );
     assert_eq!(
         instrs[2],
-        Instruction::Call(Call::call(
-            Some(ValueID(3)),
-            FunctionID(3),
-            Type::Int(32),
-            vec![(Type::Int(32), Operand::Value(ValueID(2)))],
-        ))
+        Instruction::Call(Call {
+            dest: Some(ValueID(3)),
+            callee: FunctionID(3),
+            return_type: Type::Int(32),
+            args: vec![(Type::Int(32), Operand::Value(ValueID(2)))],
+        })
     );
 }
 
