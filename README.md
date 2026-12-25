@@ -67,7 +67,8 @@ ptr ; opaque pointer
 
 ### Instructions
 This contains the list of currently accepted instructions in LLVM IR in the order
-in which they occur in the LLVM Language Reference.
+in which they occur in the LLVM Language Reference. Does not include binary
+operations, all of which are documented in `src/instructions.rs`.
 ```ll
 ; ====--- TERMINATOR INSTRUCTIONS ---====
 ; https://llvm.org/docs/LangRef.html#ret-instruction
@@ -77,67 +78,6 @@ ret void           ; Return from void function.
 ; https://llvm.org/docs/LangRef.html#br-instruction
 br i1 <cond>, label <iftrue>, label <iffalse>
 br label <dest>    ; Unconditional branch.
-
-
-; ====--- BINARY INSTRUCTIONS ---====
-; https://llvm.org/docs/LangRef.html#add-instruction
-<result> = add <ty> <op1>, <op2>         ; yields ty:result
-<result> = add nuw <ty> <op1>, <op2>     ; yields ty:result
-<result> = add nsw <ty> <op1>, <op2>     ; yields ty:result
-<result> = add nuw nsw <ty> <op1>, <op2> ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#sub-instruction
-<result> = sub <ty> <op1>, <op2>         ; yields ty:result
-<result> = sub nuw <ty> <op1>, <op2>     ; yields ty:result
-<result> = sub nsw <ty> <op1>, <op2>     ; yields ty:result
-<result> = sub nuw nsw <ty> <op1>, <op2> ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#mul-instruction
-<result> = mul <ty> <op1>, <op2>         ; yields ty:result
-<result> = mul nuw <ty> <op1>, <op2>     ; yields ty:result
-<result> = mul nsw <ty> <op1>, <op2>     ; yields ty:result
-<result> = mul nuw nsw <ty> <op1>, <op2> ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#udiv-instruction
-<result> = udiv <ty> <op1>, <op2>         ; yields ty:result
-<result> = udiv exact <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#sdiv-instruction
-<result> = sdiv <ty> <op1>, <op2>         ; yields ty:result
-<result> = sdiv exact <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#urem-instruction
-<result> = urem <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#srem-instruction
-<result> = srem <ty> <op1>, <op2>   ; yields ty:result
-
-
-; ====--- BITWISE BINARY OPERATIONS ---====
-; https://llvm.org/docs/LangRef.html#shl-instruction
-<result> = shl <ty> <op1>, <op2>           ; yields ty:result
-<result> = shl nuw <ty> <op1>, <op2>       ; yields ty:result
-<result> = shl nsw <ty> <op1>, <op2>       ; yields ty:result
-<result> = shl nuw nsw <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#lshr-instruction
-<result> = lshr <ty> <op1>, <op2>         ; yields ty:result
-<result> = lshr exact <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#ashr-instruction
-<result> = ashr <ty> <op1>, <op2>         ; yields ty:result
-<result> = ashr exact <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#and-instruction
-<result> = and <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#or-instruction
-<result> = or <ty> <op1>, <op2>   ; yields ty:result
-<result> = or disjoint <ty> <op1>, <op2>   ; yields ty:result
-
-; https://llvm.org/docs/LangRef.html#xor-instruction
-<result> = xor <ty> <op1>, <op2>   ; yields ty:result
-
 
 ; ====--- MEMORY ACCESS AND ADDRESSING OPERATIONS ---====
 ; https://llvm.org/docs/LangRef.html#load-instruction

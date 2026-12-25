@@ -11,7 +11,7 @@ mod common;
 use std::collections::HashMap;
 
 use common::parse_ir;
-use ssa_rs::instructions::{Add, Instruction, WrapFlags};
+use ssa_rs::instructions::{BinOp, BinOpFlags, Binary, Instruction};
 use ssa_rs::lex::Identifier;
 use ssa_rs::print::{print_module, write_decl};
 use ssa_rs::ssa::{
@@ -336,19 +336,17 @@ fn print_succ_addrspace_and_fallbacks() {
                 id: BlockID(1),
                 name: None,
                 phis: vec![],
-                instructions: vec![Instruction::Add(Add::add(
-                    Operand::Value(ValueID(1)),
-                    Operand::Constant {
+                instructions: vec![Instruction::Binary(Binary {
+                    op: BinOp::Add,
+                    lhs: Operand::Value(ValueID(1)),
+                    rhs: Operand::Constant {
                         ty: Type::Int(128),
                         value: 1,
                     },
-                    ValueID(2),
-                    Type::Int(128),
-                    WrapFlags {
-                        nuw: false,
-                        nsw: false,
-                    },
-                ))],
+                    dest: ValueID(2),
+                    ty: Type::Int(128),
+                    flags: BinOpFlags::None,
+                })],
                 terminator: Terminator::Return(Some(Operand::Value(ValueID(2)))),
             },
         ],

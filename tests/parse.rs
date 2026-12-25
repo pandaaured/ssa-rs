@@ -10,7 +10,7 @@ mod common;
 
 use common::{file_read, parse_ir};
 use ssa_rs::instructions::{
-    Add, Call, Cond, ICmp, Instruction, Load, Or, Phi, Sdiv, Store, WrapFlags,
+    BinOp, BinOpFlags, Binary, Call, Cond, ICmp, Instruction, Load, Phi, Store, WrapFlags,
 };
 use ssa_rs::lex::Identifier;
 use ssa_rs::parse::ParseError;
@@ -120,19 +120,17 @@ fn parse_succ_decl_all_param_styles() {
     assert_eq!(identity.name, Identifier::Named("identity".into()));
     assert_eq!(
         identity.blocks[0].instructions[0],
-        Instruction::Add(Add::add(
-            Operand::Value(ValueID(0)),
-            Operand::Constant {
+        Instruction::Binary(Binary {
+            op: BinOp::Add,
+            lhs: Operand::Value(ValueID(0)),
+            rhs: Operand::Constant {
                 ty: Type::Int(16),
-                value: 0
+                value: 0,
             },
-            ValueID(1),
-            Type::Int(16),
-            WrapFlags {
-                nuw: false,
-                nsw: false
-            },
-        ))
+            dest: ValueID(1),
+            ty: Type::Int(16),
+            flags: BinOpFlags::None,
+        })
     );
     assert_eq!(
         identity.blocks[0].terminator,
@@ -173,42 +171,45 @@ fn parse_succ_binop_flags() {
     assert_eq!(block.instructions.len(), 5);
     assert_eq!(
         block.instructions[0],
-        Instruction::Add(Add::add(
-            Operand::Value(ValueID(0)),
-            Operand::Value(ValueID(1)),
-            ValueID(2),
-            Type::Int(32),
-            WrapFlags {
+        Instruction::Binary(Binary {
+            op: BinOp::Add,
+            lhs: Operand::Value(ValueID(0)),
+            rhs: Operand::Value(ValueID(1)),
+            dest: ValueID(2),
+            ty: Type::Int(32),
+            flags: BinOpFlags::Wrap(WrapFlags {
                 nuw: true,
-                nsw: true
-            },
-        ))
+                nsw: true,
+            }),
+        })
     );
     assert_eq!(
         block.instructions[2],
-        Instruction::Sdiv(Sdiv::sdiv(
-            Operand::Value(ValueID(3)),
-            Operand::Constant {
+        Instruction::Binary(Binary {
+            op: BinOp::Sdiv,
+            lhs: Operand::Value(ValueID(3)),
+            rhs: Operand::Constant {
                 ty: Type::Int(32),
-                value: 2
+                value: 2,
             },
-            ValueID(4),
-            Type::Int(32),
-            true,
-        ))
+            dest: ValueID(4),
+            ty: Type::Int(32),
+            flags: BinOpFlags::Exact,
+        })
     );
     assert_eq!(
         block.instructions[3],
-        Instruction::Or(Or::or(
-            Operand::Value(ValueID(4)),
-            Operand::Constant {
+        Instruction::Binary(Binary {
+            op: BinOp::Or,
+            lhs: Operand::Value(ValueID(4)),
+            rhs: Operand::Constant {
                 ty: Type::Int(32),
-                value: 4
+                value: 4,
             },
-            ValueID(5),
-            Type::Int(32),
-            true,
-        ))
+            dest: ValueID(5),
+            ty: Type::Int(32),
+            flags: BinOpFlags::Disjoint,
+        })
     );
     assert_eq!(
         block.terminator,

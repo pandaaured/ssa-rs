@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::fmt::{self, Write};
 
 use crate::ssa::{BasicBlock, BlockID, Function, FunctionID, FunctionDecl, Module, Operand, Terminator, ValueID};
-use crate::instructions::{Cond, Instruction, WrapFlags};
+use crate::instructions::{BinOpFlags, Cond, Instruction, WrapFlags};
 use crate::lex::{Identifier};
 use crate::types::Type;
 
@@ -130,46 +130,21 @@ fn write_instruction<W: Write>(
     fn_names: &HashMap<FunctionID, &Identifier>,
     val_name: &dyn Fn(ValueID) -> String
 ) -> fmt::Result { 
-    let write_bin = |out: &mut W, op: &str, dest, ty, lhs, rhs, nuw_nsw: Option<&WrapFlags>,
-                     exact: bool, disjoint: bool| {
-        write!(out, "  {} = {op}", val_name(dest))?;
-        if let Some(flags) = nuw_nsw { write_wrap_flags(out, flags)?; }
-        if exact { write!(out, " exact")?; }
-        if disjoint { write!(out, " disjoint")?; }
-        write!(out, " {} ", fmt_type(ty))?;
-        write_operand(out, lhs, val_name)?;
-        write!(out, ", ")?;
-        write_operand(out, rhs, val_name)?;
-        writeln!(out)
-    };
-
     match inst {
-        Instruction::Add(i) => write_bin(out, "add", i.dest, i.ty, &i.lhs, 
-                                         &i.rhs, Some(&i.flags), false, false),
-        Instruction::Sub(i) => write_bin(out, "sub", i.dest, i.ty, &i.lhs, 
-                                         &i.rhs, Some(&i.flags), false, false),
-        Instruction::Mul(i) => write_bin(out, "mul", i.dest, i.ty, &i.lhs, 
-                                         &i.rhs, Some(&i.flags), false, false),
-        Instruction::Shl(i) => write_bin(out, "shl", i.dest, i.ty, &i.lhs, &i.rhs,
-                                         Some(&i.flags), false, false),
-        Instruction::Udiv(i) => write_bin(out, "udiv", i.dest, i.ty, &i.lhs, &i.rhs, 
-                                          None, i.exact, false),
-        Instruction::Sdiv(i) => write_bin(out, "sdiv", i.dest, i.ty, &i.lhs, &i.rhs,
-                                          None, i.exact, false),
-        Instruction::Lshr(i) => write_bin(out, "lshr", i.dest, i.ty, &i.lhs, &i.rhs,
-                                          None, i.exact, false),
-        Instruction::Ashr(i) => write_bin(out, "ashr", i.dest, i.ty, &i.lhs, &i.rhs,
-                                          None, i.exact, false),
-        Instruction::Urem(i) => write_bin(out, "urem", i.dest, i.ty, &i.lhs, &i.rhs,
-                                          None, false, false),
-        Instruction::Srem(i) => write_bin(out, "srem", i.dest, i.ty, &i.lhs, &i.rhs,
-                                          None, false, false),
-        Instruction::And(i) => write_bin(out, "and", i.dest, i.ty, &i.lhs, &i.rhs,
-                                         None, false, false),
-        Instruction::Xor(i) => write_bin(out, "xor", i.dest, i.ty, &i.lhs, &i.rhs,
-                                         None, false, false),
-        Instruction::Or(i) => write_bin(out, "or", i.dest, i.ty, &i.lhs, &i.rhs,
-                                        None, false, i.disjoint),
+        Instruction::Binary(i) => {
+            write!(out, "  {} = {}", val_name(i.dest), i.op.as_str())?;
+            match &i.flags {
+                BinOpFlags::None => {}
+                BinOpFlags::Wrap(flags) => write_wrap_flags(out, flags)?,
+                BinOpFlags::Exact => write!(out, " exact")?,
+                BinOpFlags::Disjoint => write!(out, " disjoint")?,
+            }
+            write!(out, " {} ", fmt_type(i.ty))?;
+            write_operand(out, &i.lhs, val_name)?;
+            write!(out, ", ")?;
+            write_operand(out, &i.rhs, val_name)?;
+            writeln!(out)
+        }
         Instruction::ICmp(i) => {
             let cond = match i.cond {
                 Cond::Eq => "eq", Cond::Ne => "ne",

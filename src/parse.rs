@@ -60,7 +60,8 @@
 //!
 //! instruction := store_instruction
 //!              | call_instruction
-//!              | local_identifier "=" (binary_instruction | load_instruction | call_instruction)
+//!              | local_identifier "=" (binary_instruction | icmp_instruction | load_instruction | call_instruction)
+//!                ; semantically, assigned `call_instruction` must have a non-`void` return type
 //!
 //! load_instruction  := "load" "volatile"? value_type "," "ptr" operand ("," "align" IntegerLiteral)?
 //! store_instruction := "store" "volatile"? value_type operand "," "ptr" operand ("," "align" IntegerLiteral)?
@@ -73,7 +74,8 @@
 //!   | exact_opcode "exact"? binary_rhs
 //!   | plain_opcode binary_rhs
 //!   | "or" "disjoint"? binary_rhs
-//!   | "icmp" "samesign"? cond binary_rhs
+//!
+//! icmp_instruction := "icmp" "samesign"? cond binary_rhs
 //!
 //! wrapping_opcode := "add" | "sub" | "mul" | "shl"
 //! exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
@@ -87,17 +89,14 @@
 //!                                 "," "label" local_identifier
 //!
 //! operand := local_identifier | IntegerLiteral
+//!            ; semantically, `IntegerLiteral` must fit in `i64` and is rejected for `ptr`
 //!
 //! ====--- END LLVM IR GRAMMAR ---====
-//!
-//! TODO: Convert from our intermediate representation to LLVM IR (serialize it). This
-//! also has the benefit of being a more readable format.
 
 use std::collections::{HashMap, HashSet};
 
 use crate::instructions::{
-    Add, And, Ashr, Call, Cond, ICmp, Instruction, Load, Lshr, Mul, Or, Phi, Sdiv, Shl, Srem,
-    Store, Sub, Udiv, Urem, WrapFlags, Xor,
+    BinOp, BinOpFlags, Binary, Call, Cond, ICmp, Instruction, Load, Phi, Store, WrapFlags,
 };
 use crate::lex::{Identifier, TokenKind};
 use crate::ssa::{
@@ -686,16 +685,16 @@ impl<'a> Parser<'a> {
     /// ```
     fn parse_cond(&mut self) -> Result<Cond, ParseError> {
         let cond = match self.peek() {
-            Some(TokenKind::Eq) => Cond::Eq,
-            Some(TokenKind::Ne) => Cond::Ne,
-            Some(TokenKind::UGT) => Cond::UGT,
-            Some(TokenKind::UGE) => Cond::UGE,
-            Some(TokenKind::ULT) => Cond::ULT,
-            Some(TokenKind::ULE) => Cond::ULE,
-            Some(TokenKind::SGT) => Cond::SGT,
-            Some(TokenKind::SGE) => Cond::SGE,
-            Some(TokenKind::SLT) => Cond::SLT,
-            Some(TokenKind::SLE) => Cond::SLE,
+            Some(TokenKind::Cond(Cond::Eq)) => Cond::Eq,
+            Some(TokenKind::Cond(Cond::Ne)) => Cond::Ne,
+            Some(TokenKind::Cond(Cond::UGT)) => Cond::UGT,
+            Some(TokenKind::Cond(Cond::UGE)) => Cond::UGE,
+            Some(TokenKind::Cond(Cond::ULT)) => Cond::ULT,
+            Some(TokenKind::Cond(Cond::ULE)) => Cond::ULE,
+            Some(TokenKind::Cond(Cond::SGT)) => Cond::SGT,
+            Some(TokenKind::Cond(Cond::SGE)) => Cond::SGE,
+            Some(TokenKind::Cond(Cond::SLT)) => Cond::SLT,
+            Some(TokenKind::Cond(Cond::SLE)) => Cond::SLE,
             _ => return Err(self.error("condition code")),
         };
         self.pos += 1;
@@ -867,9 +866,42 @@ impl<'a> Parser<'a> {
         WrapFlags { nuw, nsw }
     }
 
-    /// Consume an optional modifier token. Currently, only `exact` or `disjoint`.
-    fn consume_if(&mut self, matches: impl FnOnce(&TokenKind) -> bool) -> bool {
-        if matches!(self.peek(), Some(tok) if matches(tok)) {
+    /// Parse the optional modifier flags valid for a given binary opcode.
+    /// Returns `BinOpFlags::None` when no flag is present so unflagged instructions
+    /// share a single representation across all opcodes.
+    fn parse_binop_flags(&mut self, op: BinOp) -> BinOpFlags {
+        match op {
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Shl => {
+                let flags = self.parse_wrap_flags();
+                if flags.nuw || flags.nsw {
+                    BinOpFlags::Wrap(flags)
+                } else {
+                    BinOpFlags::None
+                }
+            }
+            BinOp::Udiv | BinOp::Sdiv | BinOp::Lshr | BinOp::Ashr => {
+                if self.consume_if(|t| matches!(t, TokenKind::Exact)) {
+                    BinOpFlags::Exact
+                } else {
+                    BinOpFlags::None
+                }
+            }
+            BinOp::Or => {
+                if self.consume_if(|t| matches!(t, TokenKind::Disjoint)) {
+                    BinOpFlags::Disjoint
+                } else {
+                    BinOpFlags::None
+                }
+            }
+            BinOp::Urem | BinOp::Srem | BinOp::And | BinOp::Xor => BinOpFlags::None,
+        }
+    }
+
+    /// Consume the next token if it satisfies the predicate inserted. Return a boolean
+    /// indicating whether the process was successful. Useful for such tokens as
+    /// `disjoint`, `exact`, `samesign`, `volatile`, `,`
+    fn consume_if(&mut self, predicate: impl FnOnce(&TokenKind) -> bool) -> bool {
+        if matches!(self.peek(), Some(tok) if predicate(tok)) {
             self.pos += 1;
             true
         } else {
@@ -1105,14 +1137,15 @@ impl<'a> Parser<'a> {
     /// ```text
     /// instruction := store_instruction
     ///              | call_instruction
-    ///              | local_identifier "=" (binary_instruction | load_instruction | call_instruction)
+    ///              | local_identifier "=" (binary_instruction | icmp_instruction | load_instruction | call_instruction)
     ///
     /// binary_instruction :=
     ///     wrapping_opcode wrap_flags binary_rhs
     ///   | exact_opcode "exact"? binary_rhs
     ///   | plain_opcode binary_rhs
     ///   | "or" "disjoint"? binary_rhs
-    ///   | "icmp" "samesign"? cond binary_rhs
+    ///
+    /// icmp_instruction := "icmp" "samesign"? cond binary_rhs
     ///
     /// wrapping_opcode := "add" | "sub" | "mul" | "shl"
     /// exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
@@ -1142,56 +1175,19 @@ impl<'a> Parser<'a> {
 
         // Opcodes are grouped by category.
         match opcode {
-            // These tokens correspond to wrapping instructions.
-            TokenKind::Add | TokenKind::Sub | TokenKind::Mul | TokenKind::Shl => {
-                let op = opcode;
+            TokenKind::BinOp(op) => {
+                let op = *op;
                 self.pos += 1;
-                let flags = self.parse_wrap_flags();
+                let flags = self.parse_binop_flags(op);
                 let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
-                Ok(match op {
-                    TokenKind::Add => Instruction::Add(Add::add(lhs, rhs, dest, ty, flags)),
-                    TokenKind::Sub => Instruction::Sub(Sub::sub(lhs, rhs, dest, ty, flags)),
-                    TokenKind::Mul => Instruction::Mul(Mul::mul(lhs, rhs, dest, ty, flags)),
-                    TokenKind::Shl => Instruction::Shl(Shl::shl(lhs, rhs, dest, ty, flags)),
-                    _ => unreachable!(),
-                })
-            }
-            // These tokens correspond to instructions that check whether the result of the
-            // operation is exact. If not, then they poison the value. TODO: Make poison in the
-            // future, maybe
-            TokenKind::Udiv | TokenKind::Sdiv | TokenKind::Lshr | TokenKind::Ashr => {
-                let op = opcode;
-                self.pos += 1;
-                let exact = self.consume_if(|t| matches!(t, TokenKind::Exact));
-                let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
-                Ok(match op {
-                    TokenKind::Udiv => Instruction::Udiv(Udiv::udiv(lhs, rhs, dest, ty, exact)),
-                    TokenKind::Sdiv => Instruction::Sdiv(Sdiv::sdiv(lhs, rhs, dest, ty, exact)),
-                    TokenKind::Lshr => Instruction::Lshr(Lshr::lshr(lhs, rhs, dest, ty, exact)),
-                    TokenKind::Ashr => Instruction::Ashr(Ashr::ashr(lhs, rhs, dest, ty, exact)),
-                    _ => unreachable!(),
-                })
-            }
-            // No funny business here.
-            TokenKind::Urem | TokenKind::Srem | TokenKind::And | TokenKind::Xor => {
-                let op = opcode;
-                self.pos += 1;
-                let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
-                Ok(match op {
-                    TokenKind::Urem => Instruction::Urem(Urem::urem(lhs, rhs, dest, ty)),
-                    TokenKind::Srem => Instruction::Srem(Srem::srem(lhs, rhs, dest, ty)),
-                    TokenKind::And => Instruction::And(And::and(lhs, rhs, dest, ty)),
-                    TokenKind::Xor => Instruction::Xor(Xor::xor(lhs, rhs, dest, ty)),
-                    _ => unreachable!(),
-                })
-            }
-            // If `disjoint` is set, optimizer thinks that `lhs & rhs == 0`. If this is not the case,
-            // then poison. TODO: Poison the well.
-            TokenKind::Or => {
-                self.pos += 1;
-                let disjoint = self.consume_if(|t| matches!(t, TokenKind::Disjoint));
-                let (lhs, rhs, dest, ty) = self.finish_binary_op(ctx, dest_ident, dest_pos)?;
-                Ok(Instruction::Or(Or::or(lhs, rhs, dest, ty, disjoint)))
+                Ok(Instruction::Binary(Binary {
+                    op,
+                    lhs,
+                    rhs,
+                    dest,
+                    ty,
+                    flags,
+                }))
             }
             TokenKind::ICmp => {
                 self.pos += 1;

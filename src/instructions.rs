@@ -1,97 +1,140 @@
 use crate::ssa::{BlockID, FunctionID, Operand, ValueID};
 use crate::types::Type;
 
-/// The following instructions use this information: add, sub, mul, shl
+/// Binary operations and bitwise binary operations per the definitions in the LLVM
+/// language reference.
 ///
-/// It is used so that if the flags are present and the denoted form of wrap occurs,
-/// the value is poisoned. Used as a compiler optimization.
+/// References:
+/// + Binary operations: <https://llvm.org/docs/LangRef.html#binary-operations>
+/// + Bitwise binary operations: <https://llvm.org/docs/LangRef.html#bitwise-binary-operations>
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BinOp {
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#add-instruction>
+    /// <result> = add <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = add nuw <ty> <op1>, <op2>     ; yields ty:result
+    /// <result> = add nsw <ty> <op1>, <op2>     ; yields ty:result
+    /// <result> = add nuw nsw <ty> <op1>, <op2> ; yields ty:result
+    Add,
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#sub-instruction>
+    /// <result> = sub <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = sub nuw <ty> <op1>, <op2>     ; yields ty:result
+    /// <result> = sub nsw <ty> <op1>, <op2>     ; yields ty:result
+    /// <result> = sub nuw nsw <ty> <op1>, <op2> ; yields ty:result
+    Sub,
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#mul-instruction>
+    /// <result> = mul <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = mul nuw <ty> <op1>, <op2>     ; yields ty:result
+    /// <result> = mul nsw <ty> <op1>, <op2>     ; yields ty:result
+    /// <result> = mul nuw nsw <ty> <op1>, <op2> ; yields ty:result
+    Mul,
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#udiv-instruction>
+    /// <result> = udiv <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = udiv exact <ty> <op1>, <op2>   ; yields ty:result
+    Udiv,
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#sdiv-instruction>
+    /// <result> = sdiv <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = sdiv exact <ty> <op1>, <op2>   ; yields ty:result
+    Sdiv,
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#urem-instruction>
+    /// <result> = urem <ty> <op1>, <op2>   ; yields ty:result
+    Urem,
+    /// ===---- BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#srem-instruction>
+    /// <result> = srem <ty> <op1>, <op2>   ; yields ty:result
+    Srem,
+    /// ===---- BITWISE BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#shl-instruction>
+    /// <result> = shl <ty> <op1>, <op2>           ; yields ty:result
+    /// <result> = shl nuw <ty> <op1>, <op2>       ; yields ty:result
+    /// <result> = shl nsw <ty> <op1>, <op2>       ; yields ty:result
+    /// <result> = shl nuw nsw <ty> <op1>, <op2>   ; yields ty:result
+    Shl,
+    /// ===---- BITWISE BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#lshr-instruction>
+    /// <result> = lshr <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = lshr exact <ty> <op1>, <op2>   ; yields ty:result
+    Lshr,
+    /// ===---- BITWISE BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#ashr-instruction>
+    /// <result> = ashr <ty> <op1>, <op2>         ; yields ty:result
+    /// <result> = ashr exact <ty> <op1>, <op2>   ; yields ty:result
+    Ashr,
+    /// ===---- BITWISE BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#and-instruction>
+    /// <result> = and <ty> <op1>, <op2>   ; yields ty:result
+    And,
+    /// ===---- BITWISE BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#or-instruction>
+    /// <result> = or <ty> <op1>, <op2>   ; yields ty:result
+    /// <result> = or disjoint <ty> <op1>, <op2>   ; yields ty:result
+    Or,
+    /// ===---- BITWISE BINARY OPERATION ----===
+    /// Reference: <https://llvm.org/docs/LangRef.html#xor-instruction>
+    /// <result> = xor <ty> <op1>, <op2>   ; yields ty:result
+    Xor
+}
+
+impl BinOp {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Add => "add",
+            Self::Sub => "sub",
+            Self::Mul => "mul",
+            Self::Udiv => "udiv",
+            Self::Sdiv => "sdiv",
+            Self::Urem => "urem",
+            Self::Srem => "srem",
+            Self::Shl => "shl",
+            Self::Lshr => "lshr",
+            Self::Ashr => "ashr",
+            Self::And => "and",
+            Self::Or => "or",
+            Self::Xor => "xor",
+        }
+    }
+}
+
+/// Flags that can be present in binary operations. Note that these flags are
+/// mutually exclusive. Multiple variants of BinOpFlag cannot occur in the same
+/// instruction.
+#[derive(Debug, PartialEq)]
+pub enum BinOpFlags {
+    /// Behavior of binary operations is as expected according to the LangRef.
+    None,
+    /// If either `nuw` (no unsigned wrap) or `nsw` (no signed wrap) is `true`, 
+    /// then if such behavior occurs, the value is poisoned. This is done for
+    /// compiler optimization purposes. TODO: add poison at a future date.
+    Wrap(WrapFlags),
+    Exact,
+    Disjoint
+}
+
+/// Flags that can be present in arithmetic operations that can overflow and wrap
+/// around. If either of these flags is `true`, poison any values that meet the
+/// requirements of the flags for compiler optimization.
 #[derive(Debug, PartialEq)]
 pub struct WrapFlags {
+    /// No unsigned wrap.
     pub nuw: bool,
+    /// No signed wrap.
     pub nsw: bool,
 }
 
-macro_rules! oper {
-    ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $(
-            #[derive(Debug, PartialEq)]
-            pub struct $struct_name {
-            pub lhs: Operand,
-            pub rhs: Operand,
-            pub dest: ValueID,
-            pub ty: Type,
-        }
-
-        impl $struct_name {
-            #[allow(clippy::self_named_constructors)]
-            pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type) -> $struct_name {
-                $struct_name { lhs, rhs, dest, ty }
-            }
-        })*
-    };
-}
-
-macro_rules! oper_wrap_flag {
-    ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $(
-            #[derive(Debug, PartialEq)]
-            pub struct $struct_name {
-            pub lhs: Operand,
-            pub rhs: Operand,
-            pub dest: ValueID,
-            pub ty: Type,
-            pub flags: WrapFlags,
-        }
-
-        impl $struct_name {
-            #[allow(clippy::self_named_constructors)]
-            pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, flags: WrapFlags) -> $struct_name {
-                $struct_name { lhs, rhs, dest, ty, flags }
-            }
-        })*
-    };
-}
-
-macro_rules! oper_exact {
-    ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $(
-            #[derive(Debug, PartialEq)]
-            pub struct $struct_name {
-            pub lhs: Operand,
-            pub rhs: Operand,
-            pub dest: ValueID,
-            pub ty: Type,
-            pub exact: bool,
-        }
-
-        impl $struct_name {
-            #[allow(clippy::self_named_constructors)]
-            pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, exact: bool) -> $struct_name {
-                $struct_name { lhs, rhs, dest, ty, exact }
-            }
-        })*
-    };
-}
-
-macro_rules! oper_disjoint {
-    ( $ ($struct_name:ident => $fn_name:ident),* ) => {
-        $(
-            #[derive(Debug, PartialEq)]
-            pub struct $struct_name {
-            pub lhs: Operand,
-            pub rhs: Operand,
-            pub dest: ValueID,
-            pub ty: Type,
-            pub disjoint: bool,
-        }
-
-        impl $struct_name {
-            #[allow(clippy::self_named_constructors)]
-            pub fn $fn_name(lhs: Operand, rhs: Operand, dest: ValueID, ty: Type, disjoint: bool) -> $struct_name {
-                $struct_name { lhs, rhs, dest, ty, disjoint }
-            }
-        })*
-    };
+/// Data for a binary instruction in the LLVM Language Reference.
+#[derive(Debug, PartialEq)]
+pub struct Binary {
+    pub op: BinOp,
+    pub lhs: Operand,
+    pub rhs: Operand,
+    pub dest: ValueID,
+    pub ty: Type,
+    pub flags: BinOpFlags
 }
 
 #[derive(Debug, PartialEq)]
@@ -234,39 +277,10 @@ impl Call {
     }
 }
 
-oper!(Urem => urem, Srem => srem, And => and, Xor => xor);
-oper_wrap_flag!(Add => add, Sub => sub, Mul => mul,  Shl => shl);
-oper_exact!(Udiv => udiv, Sdiv => sdiv, Lshr => lshr, Ashr => ashr);
-oper_disjoint!(Or => or);
-
 #[derive(Debug, PartialEq)]
 pub enum Instruction {
-    /// <https://llvm.org/docs/LangRef.html#add-instruction>
-    Add(Add),
-    /// <https://llvm.org/docs/LangRef.html#sub-instruction>
-    Sub(Sub),
-    /// <https://llvm.org/docs/LangRef.html#mul-instruction>
-    Mul(Mul),
-    /// <https://llvm.org/docs/LangRef.html#udiv-instruction>
-    Udiv(Udiv),
-    /// <https://llvm.org/docs/LangRef.html#sdiv-instruction>
-    Sdiv(Sdiv),
-    /// <https://llvm.org/docs/LangRef.html#urem-instruction>
-    Urem(Urem),
-    /// <https://llvm.org/docs/LangRef.html#srem-instruction>
-    Srem(Srem),
-    /// <https://llvm.org/docs/LangRef.html#shl-instruction>
-    Shl(Shl),
-    /// <https://llvm.org/docs/LangRef.html#lshr-instruction>
-    Lshr(Lshr),
-    /// <https://llvm.org/docs/LangRef.html#ashr-instruction>
-    Ashr(Ashr),
-    /// <https://llvm.org/docs/LangRef.html#and-instruction>
-    And(And),
-    /// <https://llvm.org/docs/LangRef.html#or-instruction>
-    Or(Or),
-    /// <https://llvm.org/docs/LangRef.html#xor-instruction>
-    Xor(Xor),
+    /// A binary instruction.
+    Binary(Binary),
     /// <https://llvm.org/docs/LangRef.html#icmp-instruction>
     ICmp(ICmp),
     /// <https://llvm.org/docs/LangRef.html#phi-instruction>

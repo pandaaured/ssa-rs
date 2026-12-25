@@ -1,3 +1,5 @@
+use crate::instructions::{BinOp, Cond};
+
 /// Lexing error type. While lexing, we either encounter an unknown word (token
 /// in an inappropriate place), or an unexpected byte.
 #[derive(Debug, thiserror::Error)]
@@ -164,53 +166,65 @@ impl<'a> Lexer<'a> {
         }
 
         match word {
+            // ===---- FUNCTIONS ----===
             "define" => Ok(TokenKind::Define),
             "declare" => Ok(TokenKind::Declare),
+
+            // ===---- TERMINATOR INSTRUCTIONS ----===
             "ret" => Ok(TokenKind::Ret),
-            "void" => Ok(TokenKind::Void),
+            "br" => Ok(TokenKind::Br),
 
-            "add" => Ok(TokenKind::Add),
-            "sub" => Ok(TokenKind::Sub),
-            "mul" => Ok(TokenKind::Mul),
-            "shl" => Ok(TokenKind::Shl),
-            "udiv" => Ok(TokenKind::Udiv),
-            "sdiv" => Ok(TokenKind::Sdiv),
-            "lshr" => Ok(TokenKind::Lshr),
-            "ashr" => Ok(TokenKind::Ashr),
-            "urem" => Ok(TokenKind::Urem),
-            "srem" => Ok(TokenKind::Srem),
-            "icmp" => Ok(TokenKind::ICmp),
+            // ===---- BINARY OPERATIONS ----===
+            "add" => Ok(TokenKind::BinOp(BinOp::Add)),
+            "sub" => Ok(TokenKind::BinOp(BinOp::Sub)),
+            "mul" => Ok(TokenKind::BinOp(BinOp::Mul)),
+            "udiv" => Ok(TokenKind::BinOp(BinOp::Udiv)),
+            "sdiv" => Ok(TokenKind::BinOp(BinOp::Sdiv)),
+            "urem" => Ok(TokenKind::BinOp(BinOp::Urem)),
+            "srem" => Ok(TokenKind::BinOp(BinOp::Srem)),
 
-            "eq" => Ok(TokenKind::Eq),
-            "ne" => Ok(TokenKind::Ne),
-            "ugt" => Ok(TokenKind::UGT),
-            "uge" => Ok(TokenKind::UGE),
-            "ult" => Ok(TokenKind::ULT),
-            "ule" => Ok(TokenKind::ULE),
-            "sgt" => Ok(TokenKind::SGT),
-            "sge" => Ok(TokenKind::SGE),
-            "slt" => Ok(TokenKind::SLT),
-            "sle" => Ok(TokenKind::SLE),
+            // ===---- BITWISE BINARY OPERATIONS ----===
+            "shl" => Ok(TokenKind::BinOp(BinOp::Shl)),
+            "lshr" => Ok(TokenKind::BinOp(BinOp::Lshr)),
+            "ashr" => Ok(TokenKind::BinOp(BinOp::Ashr)),
+            "and" => Ok(TokenKind::BinOp(BinOp::And)),
+            "or" => Ok(TokenKind::BinOp(BinOp::Or)),
+            "xor" => Ok(TokenKind::BinOp(BinOp::Xor)),
 
-            "and" => Ok(TokenKind::And),
-            "or" => Ok(TokenKind::Or),
-            "xor" => Ok(TokenKind::Xor),
-
+            // ===---- BINARY INSTRUCTION MODIFIERS ----===
             "nuw" => Ok(TokenKind::Nuw),
             "nsw" => Ok(TokenKind::Nsw),
             "exact" => Ok(TokenKind::Exact),
             "disjoint" => Ok(TokenKind::Disjoint),
-            "samesign" => Ok(TokenKind::SameSign),
 
-            "br" => Ok(TokenKind::Br),
-            "label" => Ok(TokenKind::Label),
-            "ptr" => Ok(TokenKind::Ptr),
-            "phi" => Ok(TokenKind::Phi),
+            // ===---- MEMORY ACCESS AND ADDRESSING OPERATIONS ----===
             "load" => Ok(TokenKind::Load),
             "store" => Ok(TokenKind::Store),
-            "call" => Ok(TokenKind::Call),
             "volatile" => Ok(TokenKind::Volatile),
             "align" => Ok(TokenKind::Align),
+
+            // ===---- OTHER OPERATIONS ----===
+            "icmp" => Ok(TokenKind::ICmp),
+            "samesign" => Ok(TokenKind::SameSign),
+
+            "eq" => Ok(TokenKind::Cond(Cond::Eq)),
+            "ne" => Ok(TokenKind::Cond(Cond::Ne)),
+            "ugt" => Ok(TokenKind::Cond(Cond::UGT)),
+            "uge" => Ok(TokenKind::Cond(Cond::UGE)),
+            "ult" => Ok(TokenKind::Cond(Cond::ULT)),
+            "ule" => Ok(TokenKind::Cond(Cond::ULE)),
+            "sgt" => Ok(TokenKind::Cond(Cond::SGT)),
+            "sge" => Ok(TokenKind::Cond(Cond::SGE)),
+            "slt" => Ok(TokenKind::Cond(Cond::SLT)),
+            "sle" => Ok(TokenKind::Cond(Cond::SLE)),
+
+            "phi" => Ok(TokenKind::Phi),
+            "call" => Ok(TokenKind::Call),
+
+            // ===---- TYPE SYSTEM ----===
+            "void" => Ok(TokenKind::Void),
+            "label" => Ok(TokenKind::Label),
+            "ptr" => Ok(TokenKind::Ptr),
 
             _ => {
                 // integer types
@@ -318,22 +332,11 @@ impl<'a> Lexer<'a> {
 /// List of all possible language tokens.
 #[derive(Debug, PartialEq)]
 pub enum TokenKind {
-    // --- Binary arithmetic operations (TOKEN + INSTRUCTION) ---
-    Add,  // flags: nuw, nsw
-    Sub,  // flags: nuw, nsw
-    Mul,  // flags: nuw, nsw
-    Udiv, // flag: exact
-    Sdiv, // flag: exact
-    Urem, // unflagged
-    Srem, // unflagged
+    /// Tokens corresponding to binary operations.
+    BinOp(BinOp),
+    /// Tokens corresponding to condition codes for instruction comparison.
+    Cond(Cond),
 
-    // --- Binary bitwise logic & shift opcodes (TOKEN + INSTRUCTION) ---
-    Shl,  // flags: nuw, nsw
-    Lshr, // flag: exact
-    Ashr, // flag: exact
-    And,  // unflagged
-    Or,   // flag: disjoint
-    Xor,  // unflagged
 
     // --- Delimiters (TOKEN) ---
     Lsqr,
@@ -376,16 +379,6 @@ pub enum TokenKind {
 
     ICmp,
 
-    Eq,
-    Ne,
-    UGT,
-    UGE,
-    ULT,
-    ULE,
-    SGT,
-    SGE,
-    SLT,
-    SLE,
     SameSign,
 
     Phi,
