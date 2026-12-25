@@ -2,7 +2,10 @@
 //!
 //! The parser is a hand-written recursive descent parser. We start by parsing the
 //! highest-level structures and then recursively traverse the implied syntax tree.
-//! The grammar is sadly not LL(1).
+//! The grammar is sadly not LL(1). This parser is single pass, so the position
+//! in the token stream monotonically increases.
+//!
+//! TODO: Add description of the backward checking.
 //!
 //! Grammars for production rules are provided in EBNF. We use the following notation:
 //! ```text
@@ -14,6 +17,7 @@
 //! a?         denoting OPTIONALITY
 //! snake_case denoting NONTERMINAL SYMBOLS
 //! PascalCase denoting TERMINAL SYMBOLS
+//! "..."      denoting LITERAL TOKEN
 //! ```
 //!
 //! Note that this document will strive to include examples of terms that are representative
@@ -27,50 +31,62 @@
 //! module := (declaration | function)*
 //!
 //! declaration := "declare" type global_identifier "(" decl_params? ")"
-//! decl_params := int_type local_identifier? ("," int_type local_identifier?)*
+//! decl_params := value_type local_identifier? ("," value_type local_identifier?)*
 //!
 //! function := "define" type global_identifier "(" parameters? ")" "{" entry_block labeled_block* "}"
 //!
 //! parameters := parameter ("," parameter)*
-//! parameter  := int_type local_identifier
+//! parameter  := value_type local_identifier
 //!
-//! type := "void" | int_type
+//! type := "void" | value_type
+//! value_type := int_type | "ptr"
+//! int_type := IntType
 //!
-//! int_type := "i1" | "i8" | "i16" | "i32" | "i64"
+//! global_identifier := Global
 //!
-//! global_identifier := Global(Identifier)
-//!
-//! local_identifier := Local(Identifier)
+//! local_identifier := Local
 //!
 //! block_label := LabelName | IntegerLiteral
 //!
 //! entry_block   := (block_label ":")? instruction* terminator
-//! labeled_block := block_label ":" instruction* terminator
+//! labeled_block := block_label ":" phi* instruction* terminator
+//!
+//! phi          := local_identifier "=" "phi" value_type phi_incoming ("," phi_incoming)*
+//! phi_incoming := "[" operand "," local_identifier "]"
 //!
 //! wrap_flags := ("nuw" "nsw"? | "nsw" "nuw"?)?
 //!
 //! binary_rhs := int_type operand "," operand
 //!
-//! instruction := local_identifier "=" binary_instruction
+//! instruction := store_instruction
+//!              | call_instruction
+//!              | local_identifier "=" (binary_instruction | load_instruction | call_instruction)
+//!
+//! load_instruction  := "load" "volatile"? value_type "," "ptr" operand ("," "align" IntegerLiteral)?
+//! store_instruction := "store" "volatile"? value_type operand "," "ptr" operand ("," "align" IntegerLiteral)?
+//! call_instruction  := "call" type global_identifier "(" call_args? ")"
+//! call_args         := call_arg ("," call_arg)*
+//! call_arg          := value_type operand
+//!
 //! binary_instruction :=
-//!     wrapping_opcode wrap_flags int_type operand "," operand
-//!   | exact_opcode "exact"? int_type operand "," operand
-//!   | plain_opcode int_type operand "," operand
-//!   | "or" "disjoint"? int_type operand "," operand
-//!   | "icmp" "samesign"? cond int_type operand "," operand
+//!     wrapping_opcode wrap_flags binary_rhs
+//!   | exact_opcode "exact"? binary_rhs
+//!   | plain_opcode binary_rhs
+//!   | "or" "disjoint"? binary_rhs
+//!   | "icmp" "samesign"? cond binary_rhs
 //!
 //! wrapping_opcode := "add" | "sub" | "mul" | "shl"
 //! exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
-//! plain_opcode    := "urem" | "srem" | "and"
+//! plain_opcode    := "urem" | "srem" | "and" | "xor"
 //! cond            := "eq" | "ne" | "ugt" | "uge" | "ult" | "ule" | "sgt" | "sge" | "slt" | "sle"
 //!
 //! terminator := "ret" "void"
-//!             | "ret" int_type operand
+//!             | "ret" value_type operand
 //!             | "br" "label" local_identifier
 //!             | "br" "i1" operand "," "label" local_identifier
 //!                                 "," "label" local_identifier
 //!
-//! operand := local_identifier | integer_literal
+//! operand := local_identifier | IntegerLiteral
 //!
 //! ====--- END LLVM IR GRAMMAR ---====
 //!
@@ -80,8 +96,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::instructions::{
-    Add, And, Ashr, Cond, ICmp, Instruction, Lshr, Mul, Or, Sdiv, Shl, Srem, Sub, Udiv, Urem,
-    WrapFlags, Xor,
+    Add, And, Ashr, Call, Cond, ICmp, Instruction, Load, Lshr, Mul, Or, Phi, Sdiv, Shl, Srem,
+    Store, Sub, Udiv, Urem, WrapFlags, Xor,
 };
 use crate::lex::{Identifier, TokenKind};
 use crate::ssa::{
@@ -118,6 +134,121 @@ pub enum ParseError {
     },
 }
 
+/// Call sites that are linked to by instructions but which have not yet been parsed.
+/// LLVM IR allows for calls to functions defined in the future and our parser is single pass,
+/// so we must check for pending function calls.
+struct PendingCall {
+    /// What is the FunctionID of the function where the pending call was made?
+    callee_id: FunctionID,
+    /// The Identifier associated with the `callee_id`
+    callee_name: Identifier,
+    /// What is the return type of the pending function call?
+    ret_ty: Type,
+    /// What are the types of the arguments to the pending function call?
+    arg_tys: Vec<Type>,
+    /// The position of the callee to the pending function call.
+    pos: usize,
+}
+
+/// The context of a module consists of its *global* symbol table and an ID allocator which maps
+/// each function declaration or definition to a unique FunctionID, supporting forward references
+/// and signature validation for calls.
+struct ModuleContext {
+    /// The next FunctionID index to be assigned to a subsequently parsed function or declaration.
+    /// We initialize this counter at 0, assign IDs based on the state of the context, and then
+    /// increment the counter.
+    next_func: u32,
+    /// A map between a global @name identifier and a FunctionID.
+    globals: HashMap<Identifier, FunctionID>,
+    /// The set of global identifiers that have already been declared or defined.
+    defined_globals: HashSet<Identifier>,
+    /// The associated parameter types and return type for each defined FunctionID.
+    signatures: HashMap<FunctionID, (Vec<Type>, Type)>,
+    /// Deferred call sites to validate once all declarations and definitions in the module are parsed.
+    pending_calls: Vec<PendingCall>,
+}
+
+impl ModuleContext {
+    fn new() -> Self {
+        Self {
+            next_func: 0,
+            globals: HashMap::new(),
+            defined_globals: HashSet::new(),
+            signatures: HashMap::new(),
+            pending_calls: Vec::new(),
+        }
+    }
+
+    /// If the identifier has an existing function associated with it, return that FunctionID.
+    /// Otherwise, allocate and store a new one in globals.
+    fn get_or_reserve_function(&mut self, ident: Identifier) -> Result<FunctionID, &'static str> {
+        if let Some(&id) = self.globals.get(&ident) {
+            return Ok(id);
+        }
+        let id = FunctionID(self.next_func);
+        self.next_func = self
+            .next_func
+            .checked_add(1)
+            .ok_or("too many functions in module (exceeds u32::MAX)")?;
+        self.globals.insert(ident, id);
+        Ok(id)
+    }
+
+    /// If the identifier has already been declared or defined, reject on semantic grounds (error
+    /// propagates up to calling parse function). Otherwise, assign it a FunctionID and record its
+    /// signature.
+    fn define_function(
+        &mut self,
+        ident: Identifier,
+        params: Vec<Type>,
+        return_type: Type,
+        kind: &str,
+    ) -> Result<FunctionID, String> {
+        if !self.defined_globals.insert(ident.clone()) {
+            return Err(format!("duplicate global {kind} {ident:?}"));
+        }
+        let id = self.get_or_reserve_function(ident)?;
+        self.signatures.insert(id, (params, return_type));
+        Ok(id)
+    }
+}
+
+/// We create phi nodes at the beginning of basic blocks. However, they may have operands
+/// whose value has not yet resolved. Therefore we must create a pending phi value.
+///
+/// Consider the following:
+/// ```ll
+/// define i32 @sum(i32 %n) {                       ; %n maps to ValueID(0)
+/// entry:                                          ; BlockID(0)
+///   br label %loop                                ; %loop maps to BlockID(1)
+/// 
+/// loop:
+///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]  ; %next maps to ValueID(2)
+///   %next = add i32 %i, 1
+///   %done = icmp eq i32 %next, %n
+///   br i1 %done, label %exit, label %loop
+///
+/// exit:
+///   ret i32 %next
+/// }
+/// ```
+///
+/// By the step we arrive at `[ %next, %loop ]`, we have yet to parse the identifier %next.
+/// Therefore we create a pending value with the hope that it will resolve to a proper phi
+/// node as we continue the parsing process.
+///
+struct PendingPhiValue {
+    /// The block in which the pending phi value is found.
+    block_idx: usize,
+    /// The index of the pending phi value in the vector of pending phi values.
+    phi_idx: usize,
+    /// The index into a phi_incoming's pairs of (Operand, BlockID).
+    incoming_idx: usize,
+    ident: Identifier,
+    expected_ty: Type,
+    pos: usize,
+}
+
 /// The context of a function consists of its symbol table and an ID allocator which maps each
 /// block to a unique BlockID and each register into a ValueID.
 struct FunctionContext {
@@ -140,6 +271,9 @@ struct FunctionContext {
     value_types: HashMap<ValueID, Type>,
     /// The corresponding Identifier for every ValueID.
     value_names: HashMap<ValueID, Identifier>,
+    /// The set of pending phi values.
+    pending_phi_values: Vec<PendingPhiValue>,
+    /// The return type of the function.
     return_type: Type,
 }
 
@@ -154,12 +288,13 @@ impl FunctionContext {
             block_ref_pos: HashMap::new(),
             value_types: HashMap::new(),
             value_names: HashMap::new(),
+            pending_phi_values: Vec::new(),
             return_type,
         }
     }
 
     /// If the identifier has an existing value associated with it, reject on semantic
-    /// grounds (wrror propagates up to calling parse function.) Otherwise, assign it a new ValueID.
+    /// grounds (error propagates up to calling parse function.) Otherwise, assign it a new ValueID.
     fn define_value(&mut self, ident: Identifier, ty: Type) -> Result<ValueID, String> {
         if self.values.contains_key(&ident) {
             return Err(format!("duplicate local value {ident:?}"));
@@ -278,37 +413,47 @@ impl<'a> Parser<'a> {
     pub fn parse_module(&mut self) -> Result<Module, ParseError> {
         let mut declarations: Vec<FunctionDecl> = Vec::new();
         let mut functions: Vec<Function> = Vec::new();
-        let mut read_globals: HashSet<Identifier> = HashSet::new();
+        let mut mod_ctx = ModuleContext::new();
 
         while let Some(tok) = self.peek() {
-            let total = declarations.len() + functions.len();
-            let id = FunctionID(u32::try_from(total).map_err(|_| {
-                self.semantic_error(self.pos, "too many functions in module (exceeds u32::MAX)")
-            })?);
             match tok {
                 TokenKind::Declare => {
                     let decl_pos = self.pos;
-                    let decl = self.parse_declaration(id)?;
-                    if !read_globals.insert(decl.name.clone()) {
-                        return Err(self.semantic_error(
-                            decl_pos,
-                            format!("duplicate global declaration {:?}", decl.name),
-                        ));
-                    }
-                    declarations.push(decl);
+                    declarations.push(self.parse_declaration(&mut mod_ctx, decl_pos)?);
                 }
                 TokenKind::Define => {
                     let func_pos = self.pos;
-                    let func = self.parse_function(id)?;
-                    if !read_globals.insert(func.name.clone()) {
-                        return Err(self.semantic_error(
-                            func_pos,
-                            format!("duplicate global function {:?}", func.name),
-                        ));
-                    }
-                    functions.push(func);
+                    functions.push(self.parse_function(&mut mod_ctx, func_pos)?);
                 }
                 _ => return Err(self.error("'declare' or 'define'")),
+            }
+        }
+
+        for call in mod_ctx.pending_calls {
+            if !mod_ctx.defined_globals.contains(&call.callee_name) {
+                return Err(self.semantic_error(
+                    call.pos,
+                    format!("undefined function {:?}", call.callee_name),
+                ));
+            }
+            let (expected_params, expected_ret) = &mod_ctx.signatures[&call.callee_id];
+            if call.ret_ty != *expected_ret {
+                return Err(self.semantic_error(
+                    call.pos,
+                    format!(
+                        "call return type {:?} does not match signature return type {:?}",
+                        call.ret_ty, expected_ret
+                    ),
+                ));
+            }
+            if call.arg_tys != *expected_params {
+                return Err(self.semantic_error(
+                    call.pos,
+                    format!(
+                        "call arguments {:?} do not match signature parameters {:?}",
+                        call.arg_tys, expected_params
+                    ),
+                ));
             }
         }
 
@@ -322,9 +467,13 @@ impl<'a> Parser<'a> {
     ///
     /// ```text
     /// declaration := "declare" type global_identifier "(" decl_params? ")"
-    /// decl_params := int_type local_identifier? ("," int_type local_identifier?)*
+    /// decl_params := value_type local_identifier? ("," value_type local_identifier?)*
     /// ```
-    fn parse_declaration(&mut self, id: FunctionID) -> Result<FunctionDecl, ParseError> {
+    fn parse_declaration(
+        &mut self,
+        mod_ctx: &mut ModuleContext,
+        decl_pos: usize,
+    ) -> Result<FunctionDecl, ParseError> {
         self.expect("'declare'", |x| matches!(x, TokenKind::Declare))?;
 
         let return_type = self.parse_type()?;
@@ -334,18 +483,18 @@ impl<'a> Parser<'a> {
         let mut params = Vec::new();
         if !matches!(self.peek(), Some(TokenKind::Rparen)) {
             loop {
-                params.push(self.parse_int_type()?);
-                if matches!(self.peek(), Some(TokenKind::Local(_))) {
-                    self.pos += 1;
-                }
-                if matches!(self.peek(), Some(TokenKind::Comma)) {
-                    self.pos += 1;
-                } else {
+                params.push(self.parse_value_type()?);
+                self.consume_if(|x| matches!(x, TokenKind::Local(_)));
+                if !self.consume_if(|x| matches!(x, TokenKind::Comma)) {
                     break;
                 }
             }
         }
         self.expect("')'", |x| matches!(x, TokenKind::Rparen))?;
+
+        let id = mod_ctx
+            .define_function(name.clone(), params.clone(), return_type, "declaration")
+            .map_err(|msg| self.semantic_error(decl_pos, msg))?;
 
         Ok(FunctionDecl {
             id,
@@ -360,7 +509,11 @@ impl<'a> Parser<'a> {
     /// ```text
     /// function := "define" type global_identifier "(" parameters? ")" "{" entry_block labeled_block* "}"
     /// ```
-    fn parse_function(&mut self, id: FunctionID) -> Result<Function, ParseError> {
+    fn parse_function(
+        &mut self,
+        mod_ctx: &mut ModuleContext,
+        func_pos: usize,
+    ) -> Result<Function, ParseError> {
         self.expect("'define'", |x| matches!(x, TokenKind::Define))?;
 
         let return_type = self.parse_type()?;
@@ -372,14 +525,20 @@ impl<'a> Parser<'a> {
         let params = self.parse_parameters(&mut ctx)?;
         self.expect("')'", |x| matches!(x, TokenKind::Rparen))?;
 
+        let param_tys = params.iter().map(|vid| ctx.value_types[vid]).collect();
+        let id = mod_ctx
+            .define_function(name.clone(), param_tys, return_type, "function")
+            .map_err(|msg| self.semantic_error(func_pos, msg))?;
+
         // Body --- parse basic blocks until '}'
         self.expect("'{'", |x| matches!(x, TokenKind::Lbrace))?;
-        let entry = self.parse_basic_block(&mut ctx, true)?;
+        let entry = self.parse_basic_block(mod_ctx, &mut ctx, true, 0)?;
         let entry_id = entry.id;
 
         let mut blocks = vec![entry];
         while !matches!(self.peek(), Some(TokenKind::Rbrace) | None) {
-            blocks.push(self.parse_basic_block(&mut ctx, false)?);
+            let idx = blocks.len();
+            blocks.push(self.parse_basic_block(mod_ctx, &mut ctx, false, idx)?);
         }
         self.expect("'}'", |x| matches!(x, TokenKind::Rbrace))?;
 
@@ -390,6 +549,28 @@ impl<'a> Parser<'a> {
         {
             let pos = ctx.block_ref_pos.get(bid).copied().unwrap_or(self.pos);
             return Err(self.semantic_error(pos, format!("undefined branch target {missing:?}")));
+        }
+
+        for pending in ctx.pending_phi_values {
+            let vid = *ctx.values.get(&pending.ident).ok_or_else(|| {
+                self.semantic_error(
+                    pending.pos,
+                    format!("undefined local value {:?}", pending.ident),
+                )
+            })?;
+            let actual_ty = ctx.value_types[&vid];
+            if actual_ty != pending.expected_ty {
+                return Err(self.semantic_error(
+                    pending.pos,
+                    format!(
+                        "operand type {actual_ty:?} does not match expected type {:?}",
+                        pending.expected_ty
+                    ),
+                ));
+            }
+            if let Instruction::Phi(phi) = &mut blocks[pending.block_idx].phis[pending.phi_idx] {
+                phi.incoming[pending.incoming_idx].0 = Operand::Value(vid);
+            }
         }
 
         Ok(Function {
@@ -415,7 +596,7 @@ impl<'a> Parser<'a> {
     ///
     /// ```text
     /// parameters := parameter ("," parameter)*
-    /// parameter  := int_type local_identifier
+    /// parameter  := value_type local_identifier
     /// ```
     fn parse_parameters(&mut self, ctx: &mut FunctionContext) -> Result<Vec<ValueID>, ParseError> {
         let mut params = Vec::new();
@@ -424,7 +605,7 @@ impl<'a> Parser<'a> {
         }
 
         loop {
-            let ty = self.parse_int_type()?;
+            let ty = self.parse_value_type()?;
             let ident_pos = self.pos;
             let ident = self.parse_local()?;
             let id = ctx
@@ -442,19 +623,36 @@ impl<'a> Parser<'a> {
         Ok(params)
     }
 
-    /// Parse a return type. Currently, options are `void` or an integer type.
+    /// Parse a return type. Currently, options are `void`, an integer type, or a pointer type.
     ///
     /// ```text
-    /// type := "void" | int_type
+    /// type := "void" | value_type
     /// ```
     fn parse_type(&mut self) -> Result<Type, ParseError> {
-        let ty = match self.peek() {
-            Some(TokenKind::Void) => Type::Void,
-            Some(TokenKind::IntType(u32)) => Type::Int(*u32),
-            _ => return Err(self.error("type")),
-        };
-        self.pos += 1;
-        Ok(ty)
+        match self.peek() {
+            Some(TokenKind::Void) => {
+                self.pos += 1;
+                Ok(Type::Void)
+            }
+            Some(TokenKind::IntType(_) | TokenKind::Ptr) => self.parse_value_type(),
+            _ => Err(self.error("type")),
+        }
+    }
+
+    /// Parse a non-void value/parameter type.
+    ///
+    /// ```text
+    /// value_type := int_type | "ptr"
+    /// ```
+    fn parse_value_type(&mut self) -> Result<Type, ParseError> {
+        match self.peek() {
+            Some(TokenKind::IntType(_)) => self.parse_int_type(),
+            Some(TokenKind::Ptr) => {
+                self.pos += 1;
+                Ok(Type::Ptr { addrspace: 0 })
+            }
+            _ => Err(self.error("value type")),
+        }
     }
 
     /// Parse an integer value/parameter type. The LLVM specification suggests that
@@ -466,12 +664,14 @@ impl<'a> Parser<'a> {
     /// ```
     fn parse_int_type(&mut self) -> Result<Type, ParseError> {
         let size = match self.peek() {
-            Some(TokenKind::IntType(u32)) => *u32,
+            Some(TokenKind::IntType(bits)) => *bits,
             _ => return Err(self.error("integer type")),
         };
         if !(1..=(1 << 23) - 1).contains(&size) {
-            return Err(self.semantic_error(self.pos, 
-                    format!("integer bid witth {size} must be in 1..=8338607")));
+            return Err(self.semantic_error(
+                self.pos,
+                format!("integer bit width {size} must be in 1..=8388607"),
+            ));
         }
 
         self.pos += 1;
@@ -506,7 +706,7 @@ impl<'a> Parser<'a> {
     /// Consumes global `@`-sigil. Like in `define @main`.
     ///
     /// ```text
-    /// global_identifier := Global(Identifier)
+    /// global_identifier := Global
     /// ```
     fn parse_global(&mut self) -> Result<Identifier, ParseError> {
         match self.peek() {
@@ -524,7 +724,7 @@ impl<'a> Parser<'a> {
     ///
     ///
     /// ```text
-    /// local_identifier := Local(Identifier)
+    /// local_identifier := Local
     /// ```
     fn parse_local(&mut self) -> Result<Identifier, ParseError> {
         match self.peek() {
@@ -569,12 +769,14 @@ impl<'a> Parser<'a> {
     ///
     /// ```text
     /// entry_block   := (block_label ":")? instruction* terminator
-    /// labeled_block := block_label ":" instruction* terminator
+    /// labeled_block := block_label ":" phi* instruction* terminator
     /// ```
     fn parse_basic_block(
         &mut self,
+        mod_ctx: &mut ModuleContext,
         ctx: &mut FunctionContext,
         is_entry: bool,
+        block_idx: usize,
     ) -> Result<BasicBlock, ParseError> {
         let has_label = matches!(
             (self.peek(), self.peek_next()),
@@ -598,19 +800,37 @@ impl<'a> Parser<'a> {
             return Err(self.error("basic block label"));
         };
 
+        let mut phis = Vec::new();
+        while matches!(
+            (self.peek(), self.peek_next(), self.tokens.get(self.pos + 2)),
+            (
+                Some(TokenKind::Local(_)),
+                Some(TokenKind::Equal),
+                Some(TokenKind::Phi),
+            )
+        ) {
+            if is_entry {
+                return Err(self.semantic_error(
+                    self.pos + 2,
+                    "phi instructions are not allowed in the entry block",
+                ));
+            }
+            phis.push(self.parse_phi(ctx, block_idx, phis.len())?);
+        }
+
         let mut instructions = Vec::new();
         while !matches!(self.peek(), Some(TokenKind::Ret | TokenKind::Br)) {
             if matches!(self.peek(), Some(TokenKind::Rbrace) | None) {
                 return Err(self.error("'ret' or 'br'"));
             }
-            instructions.push(self.parse_instruction(ctx)?);
+            instructions.push(self.parse_instruction(mod_ctx, ctx)?);
         }
 
         let terminator = self.parse_terminator(ctx)?;
         Ok(BasicBlock {
             id,
             name,
-            phis: Vec::new(),
+            phis,
             instructions,
             terminator,
         })
@@ -695,25 +915,223 @@ impl<'a> Parser<'a> {
         Ok((cond, lhs, rhs, dest, ty))
     }
 
-    /// Parse a single SSA binary instruction.
+    /// Parse a phi instruction at the head of a labeled basic block.
     ///
     /// ```text
-    /// instruction := local_identifier "=" binary_instruction
+    /// phi          := local_identifier "=" "phi" value_type phi_incoming ("," phi_incoming)*
+    /// phi_incoming := "[" operand "," local_identifier "]"
+    /// ```
+    fn parse_phi(
+        &mut self,
+        ctx: &mut FunctionContext,
+        block_idx: usize,
+        phi_idx: usize,
+    ) -> Result<Instruction, ParseError> {
+        let dest_pos = self.pos;
+        let dest_ident = self.parse_local()?;
+        self.expect("'='", |t| matches!(t, TokenKind::Equal))?;
+        self.expect("'phi'", |t| matches!(t, TokenKind::Phi))?;
+        let ty = self.parse_value_type()?;
+        let dest = ctx
+            .define_value(dest_ident, ty)
+            .map_err(|msg| self.semantic_error(dest_pos, msg))?;
+
+        let mut incoming = Vec::new();
+        loop {
+            self.expect("'['", |t| matches!(t, TokenKind::Lsqr))?;
+            let val_pos = self.pos;
+            let val = match self.peek() {
+                Some(TokenKind::Local(ident)) if !ctx.values.contains_key(ident) => {
+                    ctx.pending_phi_values.push(PendingPhiValue {
+                        block_idx,
+                        phi_idx,
+                        incoming_idx: incoming.len(),
+                        ident: ident.clone(),
+                        expected_ty: ty,
+                        pos: val_pos,
+                    });
+                    self.pos += 1;
+                    Operand::Value(ValueID(0))
+                }
+                _ => self.parse_operand(ctx, ty)?,
+            };
+            self.expect("','", |t| matches!(t, TokenKind::Comma))?;
+            let label_pos = self.pos;
+            let label = self.parse_local()?;
+            self.expect("']'", |t| matches!(t, TokenKind::Rsqr))?;
+            let pred = ctx.get_or_reserve_block(label, Some(label_pos));
+            incoming.push((val, pred));
+
+            if !self.consume_if(|t| matches!(t, TokenKind::Comma)) {
+                break;
+            }
+        }
+
+        Ok(Instruction::Phi(Phi::phi(dest, ty, incoming)))
+    }
+
+    fn parse_optional_align(&mut self) -> Result<Option<u64>, ParseError> {
+        if !self.consume_if(|t| matches!(t, TokenKind::Comma)) {
+            return Ok(None);
+        }
+        self.expect("'align'", |t| matches!(t, TokenKind::Align))?;
+        let align_pos = self.pos;
+        let align = match self.peek() {
+            Some(TokenKind::IntegerLiteral(raw)) => raw.parse::<u64>().map_err(|_| {
+                self.semantic_error(
+                    align_pos,
+                    format!("alignment {raw:?} must be an unsigned integer"),
+                )
+            })?,
+            _ => return Err(self.error("alignment integer literal")),
+        };
+        self.pos += 1;
+        Ok(Some(align))
+    }
+
+    /// Parse a `load` instruction.
+    ///
+    /// ```text
+    /// load_instruction := "load" "volatile"? value_type "," "ptr" operand ("," "align" IntegerLiteral)?
+    /// ```
+    fn parse_load(
+        &mut self,
+        ctx: &mut FunctionContext,
+        dest_ident: Identifier,
+        dest_pos: usize,
+    ) -> Result<Instruction, ParseError> {
+        self.expect("'load'", |t| matches!(t, TokenKind::Load))?;
+        let volatile = self.consume_if(|t| matches!(t, TokenKind::Volatile));
+        let ty = self.parse_value_type()?;
+        self.expect("','", |t| matches!(t, TokenKind::Comma))?;
+        self.expect("'ptr'", |t| matches!(t, TokenKind::Ptr))?;
+        let ptr = self.parse_operand(ctx, Type::Ptr { addrspace: 0 })?;
+        let align = self.parse_optional_align()?;
+        let dest = ctx
+            .define_value(dest_ident, ty)
+            .map_err(|msg| self.semantic_error(dest_pos, msg))?;
+        Ok(Instruction::Load(Load::load(dest, ty, ptr, volatile, align)))
+    }
+
+    /// Parse a `store` instruction.
+    ///
+    /// ```text
+    /// store_instruction := "store" "volatile"? value_type operand "," "ptr" operand ("," "align" IntegerLiteral)?
+    /// ```
+    fn parse_store(&mut self, ctx: &mut FunctionContext) -> Result<Instruction, ParseError> {
+        self.expect("'store'", |t| matches!(t, TokenKind::Store))?;
+        let volatile = self.consume_if(|t| matches!(t, TokenKind::Volatile));
+        let ty = self.parse_value_type()?;
+        let value = self.parse_operand(ctx, ty)?;
+        self.expect("','", |t| matches!(t, TokenKind::Comma))?;
+        self.expect("'ptr'", |t| matches!(t, TokenKind::Ptr))?;
+        let ptr = self.parse_operand(ctx, Type::Ptr { addrspace: 0 })?;
+        let align = self.parse_optional_align()?;
+        Ok(Instruction::Store(Store::store(
+            ty, value, ptr, volatile, align,
+        )))
+    }
+
+    /// Parse a direct `call` instruction.
+    ///
+    /// ```text
+    /// call_instruction := "call" type global_identifier "(" call_args? ")"
+    /// call_args        := call_arg ("," call_arg)*
+    /// call_arg         := value_type operand
+    /// ```
+    fn parse_call(
+        &mut self,
+        mod_ctx: &mut ModuleContext,
+        ctx: &mut FunctionContext,
+        dest: Option<(Identifier, usize)>,
+    ) -> Result<Instruction, ParseError> {
+        self.expect("'call'", |t| matches!(t, TokenKind::Call))?;
+        let ret_ty_pos = self.pos;
+        let return_type = self.parse_type()?;
+        if dest.is_some() && return_type == Type::Void {
+            return Err(self.semantic_error(
+                ret_ty_pos,
+                "cannot assign void call result to local value",
+            ));
+        }
+        let callee_pos = self.pos;
+        let callee_name = self.parse_global()?;
+        let callee = mod_ctx
+            .get_or_reserve_function(callee_name.clone())
+            .map_err(|msg| self.semantic_error(callee_pos, msg))?;
+
+        self.expect("'('", |t| matches!(t, TokenKind::Lparen))?;
+        let mut args = Vec::new();
+        let mut arg_tys = Vec::new();
+        if !matches!(self.peek(), Some(TokenKind::Rparen)) {
+            loop {
+                let arg_ty = self.parse_value_type()?;
+                let arg_val = self.parse_operand(ctx, arg_ty)?;
+                arg_tys.push(arg_ty);
+                args.push((arg_ty, arg_val));
+                if !self.consume_if(|t| matches!(t, TokenKind::Comma)) {
+                    break;
+                }
+            }
+        }
+        self.expect("')'", |t| matches!(t, TokenKind::Rparen))?;
+
+        mod_ctx.pending_calls.push(PendingCall {
+            callee_id: callee,
+            callee_name,
+            ret_ty: return_type,
+            arg_tys,
+            pos: callee_pos,
+        });
+
+        let dest = match dest {
+            Some((dest_ident, dest_pos)) => Some(
+                ctx.define_value(dest_ident, return_type)
+                    .map_err(|msg| self.semantic_error(dest_pos, msg))?,
+            ),
+            None => None,
+        };
+
+        Ok(Instruction::Call(Call::call(
+            dest,
+            callee,
+            return_type,
+            args,
+        )))
+    }
+
+    /// Parse a single non-phi SSA instruction.
+    ///
+    /// ```text
+    /// instruction := store_instruction
+    ///              | call_instruction
+    ///              | local_identifier "=" (binary_instruction | load_instruction | call_instruction)
     ///
     /// binary_instruction :=
-    ///     wrapping_opcode wrap_flags int_type operand "," operand
-    ///   | exact_opcode "exact"? int_type operand "," operand
-    ///   | plain_opcode int_type operand "," operand
-    ///   | "or" "disjoint"? int_type operand "," operand
-    ///   | "icmp" "samesign"? cond int_type operand "," operand
+    ///     wrapping_opcode wrap_flags binary_rhs
+    ///   | exact_opcode "exact"? binary_rhs
+    ///   | plain_opcode binary_rhs
+    ///   | "or" "disjoint"? binary_rhs
+    ///   | "icmp" "samesign"? cond binary_rhs
     ///
     /// wrapping_opcode := "add" | "sub" | "mul" | "shl"
     /// exact_opcode    := "udiv" | "sdiv" | "lshr" | "ashr"
-    /// plain_opcode    := "urem" | "srem" | "and"
+    /// plain_opcode    := "urem" | "srem" | "and" | "xor"
     /// cond            := "eq" | "ne" | "ugt" | "uge" | "ult" | "ule" | "sgt" | "sge" | "slt"
     ///                  | "sle"
     /// ```
-    fn parse_instruction(&mut self, ctx: &mut FunctionContext) -> Result<Instruction, ParseError> {
+    fn parse_instruction(
+        &mut self,
+        mod_ctx: &mut ModuleContext,
+        ctx: &mut FunctionContext,
+    ) -> Result<Instruction, ParseError> {
+        match self.peek() {
+            Some(TokenKind::Store) => return self.parse_store(ctx),
+            Some(TokenKind::Call) => return self.parse_call(mod_ctx, ctx, None),
+            Some(TokenKind::Local(_)) => {}
+            _ => return Err(self.error("instruction or local identifier")),
+        }
+
         let dest_pos = self.pos;
         let dest_ident = self.parse_local()?;
         self.expect("'='", |t| matches!(t, TokenKind::Equal))?;
@@ -783,6 +1201,12 @@ impl<'a> Parser<'a> {
                     lhs, rhs, dest, ty, cond, samesign,
                 )))
             }
+            TokenKind::Load => self.parse_load(ctx, dest_ident, dest_pos),
+            TokenKind::Call => self.parse_call(mod_ctx, ctx, Some((dest_ident, dest_pos))),
+            TokenKind::Phi => Err(self.semantic_error(
+                self.pos,
+                "phi instructions must appear at the beginning of a basic block",
+            )),
             _ => Err(self.error("instruction opcode")),
         }
     }
@@ -791,7 +1215,7 @@ impl<'a> Parser<'a> {
     ///
     /// ```text
     /// terminator := "ret" "void"
-    ///             | "ret" int_type operand
+    ///             | "ret" value_type operand
     ///             | "br" "label" local_identifier
     ///             | "br" "i1" operand "," "label" local_identifier
     ///                                 "," "label" local_identifier
@@ -856,7 +1280,7 @@ impl<'a> Parser<'a> {
     /// Parse a value reference or integer constant operand of the expected `Type`.
     ///
     /// ```text
-    /// operand := local_identifier | integer_literal
+    /// operand := local_identifier | IntegerLiteral
     /// ```
     fn parse_operand(&mut self, ctx: &FunctionContext, ty: Type) -> Result<Operand, ParseError> {
         let op_pos = self.pos;
@@ -877,6 +1301,12 @@ impl<'a> Parser<'a> {
                 Ok(Operand::Value(id))
             }
             Some(TokenKind::IntegerLiteral(raw)) => {
+                if matches!(ty, Type::Ptr { .. }) {
+                    return Err(self.semantic_error(
+                        op_pos,
+                        format!("integer literal {raw:?} cannot be used as pointer type {ty:?}"),
+                    ));
+                }
                 let value = raw.parse::<i64>().map_err(|_| {
                     self.semantic_error(
                         op_pos,
