@@ -1,5 +1,4 @@
-use crate::ssa::Operand;
-use crate::ssa::ValueID;
+use crate::ssa::{BlockID, FunctionID, Operand, ValueID};
 use crate::types::Type;
 
 /// The following instructions use this information: add, sub, mul, shl
@@ -140,6 +139,101 @@ impl ICmp {
     }
 }
 
+#[derive(Debug, PartialEq)]
+pub struct Phi {
+    pub dest: ValueID,
+    pub ty: Type,
+    pub incoming: Vec<(Operand, BlockID)>,
+}
+
+impl Phi {
+    #[allow(clippy::self_named_constructors)]
+    pub fn phi(dest: ValueID, ty: Type, incoming: Vec<(Operand, BlockID)>) -> Phi {
+        Phi { dest, ty, incoming }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Load {
+    pub dest: ValueID,
+    pub ty: Type,
+    pub ptr: Operand,
+    pub volatile: bool,
+    pub align: Option<u64>,
+}
+
+impl Load {
+    #[allow(clippy::self_named_constructors)]
+    pub fn load(
+        dest: ValueID,
+        ty: Type,
+        ptr: Operand,
+        volatile: bool,
+        align: Option<u64>,
+    ) -> Load {
+        Load {
+            dest,
+            ty,
+            ptr,
+            volatile,
+            align,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Store {
+    pub ty: Type,
+    pub value: Operand,
+    pub ptr: Operand,
+    pub volatile: bool,
+    pub align: Option<u64>,
+}
+
+impl Store {
+    #[allow(clippy::self_named_constructors)]
+    pub fn store(
+        ty: Type,
+        value: Operand,
+        ptr: Operand,
+        volatile: bool,
+        align: Option<u64>,
+    ) -> Store {
+        Store {
+            ty,
+            value,
+            ptr,
+            volatile,
+            align,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Call {
+    pub dest: Option<ValueID>,
+    pub callee: FunctionID,
+    pub return_type: Type,
+    pub args: Vec<(Type, Operand)>,
+}
+
+impl Call {
+    #[allow(clippy::self_named_constructors)]
+    pub fn call(
+        dest: Option<ValueID>,
+        callee: FunctionID,
+        return_type: Type,
+        args: Vec<(Type, Operand)>,
+    ) -> Call {
+        Call {
+            dest,
+            callee,
+            return_type,
+            args,
+        }
+    }
+}
+
 oper!(Urem => urem, Srem => srem, And => and, Xor => xor);
 oper_wrap_flag!(Add => add, Sub => sub, Mul => mul,  Shl => shl);
 oper_exact!(Udiv => udiv, Sdiv => sdiv, Lshr => lshr, Ashr => ashr);
@@ -175,4 +269,12 @@ pub enum Instruction {
     Xor(Xor),
     /// https://llvm.org/docs/LangRef.html#icmp-instruction
     ICmp(ICmp),
+    /// https://llvm.org/docs/LangRef.html#phi-instruction
+    Phi(Phi),
+    /// https://llvm.org/docs/LangRef.html#load-instruction
+    Load(Load),
+    /// https://llvm.org/docs/LangRef.html#store-instruction
+    Store(Store),
+    /// https://llvm.org/docs/LangRef.html#call-instruction
+    Call(Call),
 }
