@@ -2,22 +2,24 @@
 //!
 //! This module tests the functionality of the PARSER.
 //!
-//! Supposing we have a succesfully lexed file, test to ensure that the construction of modules
+//! Supposing we have a successfully lexed file, test to ensure that the construction of modules
 //! is done correctly. If the token stream corresponds to a malformed program, then reject
 //! with the appropriate error.
 
 mod common;
 
 use common::{file_read, parse_ir};
-use ssa_rs::instructions::{Add, Cond, ICmp, Instruction, Or, Sdiv, WrapFlags};
+use ssa_rs::instructions::{
+    Add, Call, Cond, ICmp, Instruction, Load, Or, Phi, Sdiv, Store, WrapFlags,
+};
 use ssa_rs::lex::Identifier;
 use ssa_rs::parse::ParseError;
-use ssa_rs::ssa::{BlockID, Operand, Terminator, ValueID};
+use ssa_rs::ssa::{BlockID, FunctionID, Operand, Terminator, ValueID};
 use ssa_rs::types::Type;
 
 /// EXPECTED PASS
 ///
-/// Declare one funuction and define another. We should have a module with one
+/// Declare one function and define another. We should have a module with one
 /// declaration and one function.
 ///
 /// Input:
@@ -141,9 +143,10 @@ fn parse_succ_decl_all_param_styles() {
 /// EXPECTED PASS
 ///
 /// Test flags on binary instructions.
+///
 /// Input:
 /// ```ll
-/// define i32 @ops(i32 %a, i32 @b) {
+/// define i32 @ops(i32 %a, i32 %b) {
 ///   %0 = add nuw nsw i32 %a, %b
 ///   %1 = sub nsw nuw i32 %0, 1
 ///   %2 = sdiv exact i32 %1, 2
@@ -295,6 +298,67 @@ fn parse_succ_icmp_with_samesign_and_cond() {
     );
 }
 
+
+/// EXPECTED PASS
+///
+/// Parses phi loop that looks forward to not yet realized identifier.
+///
+/// Input:
+/// ```ll
+/// define i32 @sum(i32 %n) {
+/// entry:
+///   br label %loop
+/// 
+/// loop:
+///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+///   %next = add i32 %i, 1
+///   %done = icmp eq i32 %next, %n
+///   br i1 %done, label %exit, label %loop
+/// 
+/// exit:
+///   ret i32 %next
+/// }
+///
+/// ```
+#[test]
+fn parse_succ_phi_with_forward_value() {
+    let module = parse_ir(
+        "define i32 @sum(i32 %n) {\n\
+         entry:\n\
+           br label %loop\n\
+         loop:\n\
+           %i = phi i32 [ 0, %entry ], [ %next, %loop ]\n\
+           %next = add i32 %i, 1\n\
+           %done = icmp eq i32 %next, %n\n\
+           br i1 %done, label %exit, label %loop\n\
+         exit:\n\
+           ret i32 %next\n\
+         }",
+    )
+    .expect("phi loop should parse");
+
+    let loop_block = &module.functions[0].blocks[1];
+    assert_eq!(loop_block.phis.len(), 1);
+    assert_eq!(
+        loop_block.phis[0],
+        Instruction::Phi(Phi::phi(
+            ValueID(1),
+            Type::Int(32),
+            vec![
+                (
+                    Operand::Constant {
+                        ty: Type::Int(32),
+                        value: 0,
+                    },
+                    BlockID(0),
+                ),
+                (Operand::Value(ValueID(2)), BlockID(1)),
+            ],
+        ))
+    );
+}
+
+
 /// EXPECTED FAIL
 ///
 /// Skips condition code for `icmp`, expects there to be an expression of type `i1`
@@ -326,7 +390,7 @@ fn parse_err_icmp_missing_condition_code() {
 ///
 /// Input:
 /// ```ll
-/// define void #f() {
+/// define void @f() {
 ///   ret void
 /// }
 ///
@@ -448,4 +512,196 @@ fn parse_err_duplicate_wrap_flag() {
             found: "Nuw".into(),
         })
     );
+}
+
+
+
+/// EXPECTED FAIL
+///
+/// Reject phi nodes in the entry block.
+/// Reject phi nodes that come after other non-phi nodes in a basic block.
+///
+/// Input:
+/// ```ll
+/// define i32 @f() {
+/// entry:
+///   %x = phi i32 [ 0, %entry ]
+///   ret i32 %x
+/// }
+///
+/// define i32 @f() {
+/// entry:
+///   br label %next
+/// next:
+///   %a = add i32 1, 2
+///   %b = phi i32 [ %a, %entry ]
+///   ret i32 %b
+/// }
+/// ```
+#[test]
+fn parse_err_phi_placement() {
+    let in_entry = parse_ir(
+        "define i32 @f() {\n\
+         entry:\n\
+           %x = phi i32 [ 0, %entry ]\n\
+           ret i32 %x\n\
+         }",
+    );
+    assert!(matches!(in_entry, Err(ParseError::Semantic { .. })));
+
+    let after_inst = parse_ir(
+        "define i32 @f() {\n\
+         entry:\n\
+           br label %next\n\
+         next:\n\
+           %a = add i32 1, 2\n\
+           %b = phi i32 [ %a, %entry ]\n\
+           ret i32 %b\n\
+         }",
+    );
+    assert!(matches!(after_inst, Err(ParseError::Semantic { .. })));
+}
+
+/// EXPECTED PASS
+///
+/// Parse `store` and `load` with `volatile` and `align` modifiers.
+///
+/// Input:
+/// ```ll
+/// define i32 @rw(ptr %p) {
+///   store volatile i32 7, ptr %p, align 4
+///   %v = load i32, ptr %p, align 4
+///   ret i32 %v
+/// }
+/// ```
+#[test]
+fn parse_succ_load_and_store() {
+    let module = parse_ir(
+        "define i32 @rw(ptr %p) {\n\
+           store volatile i32 7, ptr %p, align 4\n\
+           %v = load i32, ptr %p, align 4\n\
+           ret i32 %v\n\
+         }",
+    )
+    .expect("load/store should parse");
+
+    let block = &module.functions[0].blocks[0];
+    assert_eq!(
+        block.instructions,
+        vec![
+            Instruction::Store(Store::store(
+                Type::Int(32),
+                Operand::Constant {
+                    ty: Type::Int(32),
+                    value: 7,
+                },
+                Operand::Value(ValueID(0)),
+                true,
+                Some(4),
+            )),
+            Instruction::Load(Load::load(
+                ValueID(1),
+                Type::Int(32),
+                Operand::Value(ValueID(0)),
+                false,
+                Some(4),
+            )),
+        ]
+    );
+}
+
+/// EXPECTED PASS
+///
+/// Parse `call`, target forward-defined void function,
+/// target a declared intrinsic (for the purposes of stress testing),
+/// target a forward-defined helper that returns a value.
+///
+/// Input:
+/// ```ll
+/// declare i32 @llvm.smax.i32(i32, i32)
+/// define i32 @caller(i32 %a, i32 %b) {
+///   call void @side_effect()
+///   %m = call i32 @llvm.smax.i32(i32 %a, i32 %b)
+///   %r = call i32 @helper(i32 %m)
+///   ret i32 %r
+/// }
+/// define void @side_effect() { ret void }
+/// define i32 @helper(i32 %x) { ret i32 %x }
+/// ```
+#[test]
+fn parse_succ_call_forward_void_and_intrinsic() {
+    let module = parse_ir(
+        "declare i32 @llvm.smax.i32(i32, i32)\n\
+         define i32 @caller(i32 %a, i32 %b) {\n\
+           call void @side_effect()\n\
+           %m = call i32 @llvm.smax.i32(i32 %a, i32 %b)\n\
+           %r = call i32 @helper(i32 %m)\n\
+           ret i32 %r\n\
+         }\n\
+         define void @side_effect() { ret void }\n\
+         define i32 @helper(i32 %x) { ret i32 %x }",
+    )
+    .expect("calls should parse");
+
+    let instrs = &module.functions[0].blocks[0].instructions;
+    assert_eq!(
+        instrs[0],
+        Instruction::Call(Call::call(None, FunctionID(2), Type::Void, vec![]))
+    );
+    assert_eq!(
+        instrs[1],
+        Instruction::Call(Call::call(
+            Some(ValueID(2)),
+            FunctionID(0),
+            Type::Int(32),
+            vec![
+                (Type::Int(32), Operand::Value(ValueID(0))),
+                (Type::Int(32), Operand::Value(ValueID(1))),
+            ],
+        ))
+    );
+    assert_eq!(
+        instrs[2],
+        Instruction::Call(Call::call(
+            Some(ValueID(3)),
+            FunctionID(3),
+            Type::Int(32),
+            vec![(Type::Int(32), Operand::Value(ValueID(2)))],
+        ))
+    );
+}
+
+/// EXPECTED FAIL
+///
+/// Reject assigning the result of a function that returns type void.
+/// Reject passing arguments whose types don't match.
+/// Reject using integer literals as pointer operands.
+/// Return `ParseError::Semantic`.
+///
+/// Input:
+/// ```ll
+/// declare void @noop()
+/// define void @f() { %x = call void @noop() ret void }
+///
+/// declare i32 @g(i64)
+/// define i32 @f(i32 %x) { %r = call i32 @g(i32 %x) ret i32 %r }
+///
+/// define void @f() { store i32 1, ptr 42 ret void }
+/// ```
+#[test]
+fn parse_err_call_and_ptr_semantics() {
+    let void_assign = parse_ir(
+        "declare void @noop()\n\
+         define void @f() { %x = call void @noop() ret void }",
+    );
+    assert!(matches!(void_assign, Err(ParseError::Semantic { .. })));
+
+    let bad_arg_ty = parse_ir(
+        "declare i32 @g(i64)\n\
+         define i32 @f(i32 %x) { %r = call i32 @g(i32 %x) ret i32 %r }",
+    );
+    assert!(matches!(bad_arg_ty, Err(ParseError::Semantic { .. })));
+
+    let int_as_ptr = parse_ir("define void @f() { store i32 1, ptr 42 ret void }");
+    assert!(matches!(int_as_ptr, Err(ParseError::Semantic { .. })));
 }
