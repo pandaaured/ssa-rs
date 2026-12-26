@@ -134,7 +134,7 @@ impl BinOp {
 pub enum BinOpFlags {
     /// Behavior of binary operations is as expected according to the LangRef.
     None,
-    /// If either `nuw` (no unsigned wrap) or `nsw` (no signed wrap) is `true`, 
+    /// If either `nuw` (no unsigned wrap) or `nsw` (no signed wrap) is `true`,
     /// then if such behavior occurs, the value is poisoned. This is done for
     /// compiler optimization purposes. TODO: add poison at a future date.
     Wrap(WrapFlags),
@@ -163,7 +163,7 @@ pub struct WrapFlags {
 /// + `lhs` corresponds to `%foo`,
 /// + `rhs` corresponds to `%bar`
 /// + `dest` corresponds to `%dest`
-/// + `ty` corresponds to `i32` 
+/// + `ty` corresponds to `i32`
 /// + `flags` is `None`, since no flags are present.
 ///
 /// # Wrap flags
@@ -177,9 +177,9 @@ pub struct WrapFlags {
 /// + `lhs` corresponds to `%r1` in all cases.
 /// + `rhs` corresponds to `%r2` in all cases.
 /// + `dest` corresponds to `%dest1` in case 1, `%dest2` in case 2,  `%dest3` in case 3,
-///    and `%dest4` in case 4.
+///   and `%dest4` in case 4.
 /// + `ty` corresponds to `i32` in all cases.
-/// + `flags` is `BinOpFlags::WrapFlags` with the following mappings: 
+/// + `flags` is `BinOpFlags::WrapFlags` with the following mappings:
 ///   ```txt
 ///   "nuw"       => BinOpFlags(WrapFlags { nuw: true, nsw: false }) |
 ///   "nsw"       => BinOpFlags(WrapFlags { nuw: false, nsw: true }) |
@@ -208,7 +208,7 @@ pub struct Binary {
     /// `i32` in `%r = urem i32 %foo, %bar`.
     pub ty: Type,
     /// `BinOpFlags::None` in `%r = urem i32 %foo, %bar`.
-    pub flags: BinOpFlags
+    pub flags: BinOpFlags,
 }
 
 /// Data representation of `icmp` in LLVM IR.
@@ -260,7 +260,7 @@ impl Cond {
             Self::SGT => "sgt",
             Self::SGE => "sge",
             Self::SLT => "slt",
-            Self::SLE => "sle"
+            Self::SLE => "sle",
         }
     }
 }
