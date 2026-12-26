@@ -48,9 +48,16 @@ pub struct FunctionID(pub u32);
 /// A forward or external declaration equivalent in LLVM IR.
 #[derive(Debug, PartialEq)]
 pub struct FunctionDecl {
+    /// The unique `u32` ID for the `FunctionDecl` within the
+    /// owning module's scope.
     pub id: FunctionID,
+    /// The unique `String` ID for the `FunctionDecl` within the
+    /// owning module's scope.
     pub name: Identifier,
+    /// The parameters for the `FunctionDecl`. Since this is a declaration, we
+    /// do not need to name the arguments, only provide their types.
     pub params: Vec<Type>,
+    /// The return type for the `FunctionDecl`.
     pub return_type: Type,
 }
 
@@ -59,7 +66,21 @@ pub struct FunctionDecl {
 /// program needs to run.
 #[derive(Debug, PartialEq)]
 pub struct Module {
+    /// Declarations associated with a module. A declaration has the following
+    /// appearance:
+    ///
+    /// ```ll
+    /// declare void @main()
+    /// ```
     pub declarations: Vec<FunctionDecl>,
+    /// Function definitions associated with a module. A function has the following
+    /// appearance:
+    ///
+    /// ```ll
+    /// define void @main() {
+    ///   ret void
+    /// }
+    /// ```
     pub functions: Vec<Function>,
 }
 
@@ -77,20 +98,134 @@ pub struct Module {
 /// as the return_type field's value.
 #[derive(Debug, PartialEq)]
 pub struct Function {
-    /// The unique identifier corresponding to the function defined in the given module.
+    /// The unique `u32` ID for the `Function` within the owning module's scope.
     pub id: FunctionID,
-    /// The name corresponding to the label from LLVM IR.
+    /// The unique `String` ID for the `Function` within the owning module's scope.
     pub name: Identifier,
+    /// The collection of unique `u32` IDs of arguments to the function within
+    /// the owning function's scope.
+    ///
+    /// Consider the following program:
+    ///
+    /// ```ll
+    /// define i32 @sum(i32 %n) {
+    /// entry:
+    ///   br label %loop
+    ///
+    /// loop:
+    ///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+    ///   %next = add i32 %i, 1
+    ///   %done = icmp eq i32 %next, %n
+    ///   br i1 %done, label %exit, label %loop
+    ///
+    /// exit:
+    ///   ret i32 %next
+    /// }
+    ///
+    /// There is one parameter. It is `i32 %n`.
+    /// ```
     pub params: Vec<ValueID>,
-    /// The return type of the function. Type::Void if nothing is returned.
+    /// The return type for the `Function`.
     pub return_type: Type,
     /// The basic block where execution begins.
+    ///
+    /// Consider the following program:
+    ///
+    /// ```ll
+    /// define i32 @sum(i32 %n) {
+    /// entry:
+    ///   br label %loop
+    ///
+    /// loop:
+    ///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+    ///   %next = add i32 %i, 1
+    ///   %done = icmp eq i32 %next, %n
+    ///   br i1 %done, label %exit, label %loop
+    ///
+    /// exit:
+    ///   ret i32 %next
+    /// }
+    /// ```
     pub entry: BlockID,
     /// The list of basic blocks that are used to build the function.
+    ///
+    /// Consider the following program:
+    /// ```ll
+    /// define i32 @sum(i32 %n) {
+    /// entry:
+    ///   br label %loop
+    ///
+    /// loop:
+    ///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+    ///   %next = add i32 %i, 1
+    ///   %done = icmp eq i32 %next, %n
+    ///   br i1 %done, label %exit, label %loop
+    ///
+    /// exit:
+    ///   ret i32 %next
+    /// }
+    /// ```
+    ///
+    /// The list of basic blocks would contain the following content:
+    /// `["entry" block, "loop" block, "exit" block]`.
     pub blocks: Vec<BasicBlock>,
-    /// An association between every value or variable defined in the scope of the function and a type.
+    /// An association between every value or variable defined in the
+    /// function's scope and a type.
+    ///
+    /// Consider the following program:
+    ///
+    /// ```ll
+    /// define i32 @sum(i32 %n) {
+    /// entry:
+    ///   br label %loop
+    ///
+    /// loop:
+    ///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+    ///   %next = add i32 %i, 1
+    ///   %done = icmp eq i32 %next, %n
+    ///   br i1 %done, label %exit, label %loop
+    ///
+    /// exit:
+    ///   ret i32 %next
+    /// }
+    /// ```
+    ///
+    /// We have four local variables in our function. We create a bijective correspondence
+    /// between local variables and unique `u32` IDs in the following way:
+    /// + `ValueID(0) => i32`
+    /// + `ValueID(1) => i32`
+    /// + `ValueID(2) => i32`
+    /// + `ValueID(3) => i1`
     pub value_types: HashMap<ValueID, Type>,
     /// An association between every value and its name.
+    ///
+    /// Consider the following program:
+    ///
+    /// ```ll
+    /// define i32 @sum(i32 %n) {
+    /// entry:
+    ///   br label %loop
+    ///
+    /// loop:
+    ///   %i = phi i32 [ 0, %entry ], [ %next, %loop ]
+    ///   %next = add i32 %i, 1
+    ///   %done = icmp eq i32 %next, %n
+    ///   br i1 %done, label %exit, label %loop
+    ///
+    /// exit:
+    ///   ret i32 %next
+    /// }
+    /// ```
+    ///
+    /// We have four local variables in our function. We create a bijective correspondence
+    /// between local variables and unique `u32` IDs in the following way:
+    /// + `ValueID(0) => %n`
+    /// + `ValueID(1) => %i`
+    /// + `ValueID(2) => %next`
+    /// + `ValueID(3) => %done`
+    ///
+    /// Since all of the above local variables have alphabetical names, they would be
+    /// represented as `Identifier::Named(name)`.
     pub value_names: HashMap<ValueID, Identifier>,
 }
 
@@ -105,7 +240,10 @@ pub struct Function {
 /// ```
 #[derive(Debug, PartialEq)]
 pub enum Operand {
+    /// A local variable that corresponds to a ValueID within the owning function's
+    /// scope.
     Value(ValueID),
+    /// A constant value.
     Constant { ty: Type, value: i64 },
 }
 
@@ -116,7 +254,11 @@ pub enum Operand {
 /// traversing the block.
 #[derive(Debug, PartialEq)]
 pub struct BasicBlock {
+    /// The unique `u32` ID for the `BasicBlock` within the owning
+    /// function's scope.
     pub id: BlockID,
+    /// The unique optional `String` ID for the `BasicBlock` within the
+    /// owning function's scope.
     pub name: Option<String>,
     pub phis: Vec<Instruction>,
     pub instructions: Vec<Instruction>,
@@ -129,9 +271,9 @@ pub struct BasicBlock {
 ///
 /// 1) it can exit the current function, returning a value optionally;
 /// 2) it can transfer control over to another basic block unconditionally akin to
-/// a jump instruction;
+///    a jump instruction;
 /// 3) it can conditionally branch and choose between two basic
-/// blocks based on some condition.
+///    blocks based on some condition.
 #[derive(Debug, PartialEq)]
 pub enum Terminator {
     /// A return statement. Note that these exit the current _function_ in addition
